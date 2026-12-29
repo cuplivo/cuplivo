@@ -71,6 +71,7 @@ int pushEnvelopeBytes({
   required Map<String, String> skillHashes,
   required SyncWorkspaceFileTables workspaceFiles,
   required SyncWorkspaceFileTables sessionFiles,
+  required SyncWorkspaceFileTables pluginFiles,
 }) => wireBytesOf(
   SyncDeltaBatch(
     const [],
@@ -79,6 +80,7 @@ int pushEnvelopeBytes({
     skillHashes: skillHashes,
     workspaceFiles: workspaceFiles,
     sessionFiles: sessionFiles,
+    pluginFiles: pluginFiles,
   ).toJson(),
 );
 

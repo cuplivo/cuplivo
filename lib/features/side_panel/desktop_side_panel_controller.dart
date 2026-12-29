@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/database/business_preferences.dart';
 import '../../core/models/workspace_file_owner.dart';
 import '../../core/services/browser/browser_service.dart';
+import '../../core/services/plugins/plugin_page_context.dart';
 import '../browser/models/browser_agent_activity.dart';
 import 'models/side_panel_tab.dart';
 
@@ -39,6 +40,7 @@ class DesktopSidePanelController extends ChangeNotifier {
   int? _subtaskRevision;
   String _conversationId = '';
   bool _open = false;
+  bool _suspended = false;
   int _openEpoch = 0;
   bool _disposed = false;
   bool _expanded = false;
@@ -49,6 +51,19 @@ class DesktopSidePanelController extends ChangeNotifier {
   FocusScopeNode? _focusScope;
   String? persistenceError;
   Future<void> _writes = Future<void>.value();
+
+  /// Called when a plugin tab is closed, so its page instance — and no sibling
+  /// instance — is released.
+  void Function(PluginTab tab)? onPluginTabClosed;
+
+  /// Called when the panel is collapsed while a plugin page was showing.
+  ///
+  /// The tab stays; the page does not. A hidden WebView is the process this
+  /// panel exists not to pay for, so leaving the panel releases the instance and
+  /// reopening mounts it again from the plugin's own store. U-Panel-Surface's
+  /// "a page is not reloaded" is about resizing or retheming while the user is
+  /// still looking at it, not about coming back later.
+  void Function(PluginTab tab)? onPluginPageLeft;
   Future<void> _closingPreviews = Future<void>.value();
   final _pendingClose = <PreviewTab>{};
   String? _lastSavedTabs;
@@ -64,7 +79,8 @@ class DesktopSidePanelController extends ChangeNotifier {
   String get conversationId => _conversationId;
   bool hostVisible = true;
   bool hostIsCurrent = true;
-  bool get isAvailable => hostVisible && hostIsCurrent && _focusScope != null;
+  bool get isAvailable =>
+      !_suspended && hostVisible && hostIsCurrent && _focusScope != null;
   bool get hasFocus => isAvailable && _open && (_focusScope?.hasFocus ?? false);
   List<SidePanelTab> get tabs => tabsFor(_conversationId);
   SidePanelTab get activeTab => tabs.firstWhere(
@@ -210,6 +226,43 @@ class DesktopSidePanelController extends ChangeNotifier {
         browser: browser,
       );
     }
+    if (row['kind'] == 'plugin' &&
+        row['pluginId'] is String &&
+        row['instanceId'] is String &&
+        row['page'] is String) {
+      final params = row['params'];
+      PluginPageContext? context;
+      if (row['context'] case final Map raw) {
+        final anchor = raw['anchor'];
+        context = PluginPageContext(
+          conversationId: raw['conversationId'] as String? ?? '',
+          conversationTitle: raw['conversationTitle'] as String? ?? '',
+          // The address travels with the tab: a restored tab keeps the call it
+          // belongs to.
+          callId: raw['callId'] as String?,
+          messageIndex: anchor is Map ? anchor['messageIndex'] as int? : null,
+          params: raw['params'] is Map
+              ? Map<String, Object?>.from(raw['params'] as Map)
+              : const <String, Object?>{},
+          locale: raw['locale'] as String? ?? 'en',
+        );
+      }
+      return PluginTab(
+        pluginId: row['pluginId'] as String,
+        instanceId: row['instanceId'] as String,
+        pluginName: row['pluginName'] is String
+            ? row['pluginName'] as String
+            : '',
+        anchorLabel: row['anchorLabel'] is String
+            ? row['anchorLabel'] as String
+            : '',
+        page: row['page'] as String,
+        params: params is Map
+            ? Map<String, Object?>.from(params)
+            : const <String, Object?>{},
+        context: context,
+      );
+    }
     if (row['kind'] == 'preview' &&
         row['id'] is String &&
         row['path'] is String) {
@@ -261,7 +314,7 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   SidePanelPresentation presentationFor(double availableWidth) {
-    if (!_open) return SidePanelPresentation.hidden;
+    if (!_open || _suspended) return SidePanelPresentation.hidden;
     if (_expanded) return SidePanelPresentation.expanded;
     return availableWidth >= dockThreshold
         ? SidePanelPresentation.docked
@@ -310,10 +363,27 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   void close() {
+    final wasOpen = _open;
     _openEpoch++;
     _open = false;
     _expanded = false;
+    final active = wasOpen ? activeTab : null;
+    if (active is PluginTab) onPluginPageLeft?.call(active);
     _changed();
+  }
+
+  /// The main area is not on a conversation: settings, search, an empty home.
+  ///
+  /// The panel is not shown and its pages are released — but `_open` and the
+  /// tabs are untouched, so coming back to a conversation shows the same panel
+  /// with the same tabs, rebuilt (round A11l). This is view state, not a
+  /// preference: nothing here reaches the store.
+  bool get isSuspended => _suspended;
+
+  void setSuspended(bool value) {
+    if (_suspended == value) return;
+    _suspended = value;
+    notifyListeners();
   }
 
   void activate(String tabId) {
@@ -323,6 +393,13 @@ class DesktopSidePanelController extends ChangeNotifier {
   }
 
   void _activate(String id) {
+    // Switching tabs leaves the previous one. A plugin page there is a page
+    // nobody is looking at any more (round A11k): the surface drops its
+    // reference and the page stops, unless a blocked call holds one.
+    final previous = activeTab;
+    if (previous is PluginTab && previous.id != id) {
+      onPluginPageLeft?.call(previous);
+    }
     _active[_conversationId] = id;
     _lastKind = activeTab.kind;
     _selectBrowser();
@@ -361,6 +438,19 @@ class DesktopSidePanelController extends ChangeNotifier {
     if (tab.page == null) return;
     final list = _resources.putIfAbsent(_conversationId, () => []);
     if (!list.any((item) => item.id == tab.id)) list.add(tab);
+    open(tabId: tab.id);
+  }
+
+  /// Opens one plugin page as a side-panel tab. A second call for the same
+  /// instance focuses it; a different [PluginTab.instanceId] is a new tab.
+  void openPluginTab(PluginTab tab) {
+    final list = _resources.putIfAbsent(_conversationId, () => []);
+    final index = list.indexWhere((item) => item.id == tab.id);
+    if (index < 0) {
+      list.add(tab);
+    } else {
+      list[index] = tab;
+    }
     open(tabId: tab.id);
   }
 
@@ -454,6 +544,9 @@ class DesktopSidePanelController extends ChangeNotifier {
     if (history.length > 10) history.removeAt(0);
     final selected = activeTabId(_conversationId) == id;
     list.removeAt(index);
+    if (tab is PluginTab) {
+      onPluginTabClosed?.call(tab);
+    }
     if (selected || list.isEmpty) {
       _activate(index > 0 && list.isNotEmpty ? list[index - 1].id : 'files');
     }
@@ -485,6 +578,21 @@ class DesktopSidePanelController extends ChangeNotifier {
         in tabs.where((tab) => tab.closable && tab.id != id).toList()) {
       closeTab(tab.id);
     }
+  }
+
+  /// Drops every tab of a conversation that no longer exists.
+  ///
+  /// Deleting a conversation has to take its plugin pages with it: the tabs
+  /// name a conversation that cannot be opened again, and the pages behind them
+  /// would be WebViews nothing can reach (round A11k).
+  void forgetConversation(String conversationId) {
+    final removed = _resources.remove(conversationId) ?? const <SidePanelTab>[];
+    _active.remove(conversationId);
+    _closed.remove(conversationId);
+    for (final tab in removed) {
+      if (tab is PluginTab) onPluginTabClosed?.call(tab);
+    }
+    if (removed.isNotEmpty) _changed();
   }
 
   void closeRight(String id) {

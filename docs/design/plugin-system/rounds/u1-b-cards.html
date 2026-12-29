@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U1-B｜设置→插件：卡片分组</title>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#fff; --fg:#111; --muted:#8a8a8e; --line:#e5e5ea;
+    --accent:#0a84ff; --green:#34c759; --orange:#ff9f0a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:44px;align-items:flex-start;padding:40px;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);position:relative}
+  .nav .back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:3px}
+  .nav .title{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600}
+  .nav .add{margin-left:auto;color:var(--accent);font-size:17px}
+  .body{flex:1;overflow:auto;padding:12px 0 20px}
+  .label{font-size:12.5px;color:var(--muted);padding:0 20px 7px}
+  .card{background:var(--card);border-radius:14px;margin:0 16px 12px;padding:13px 14px}
+  .top{display:flex;align-items:center;gap:11px}
+  .ic{width:34px;height:34px;border-radius:9px;background:#eef4ff;display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:19px;height:19px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.green{background:#e9f9ee}.ic.green svg{stroke:var(--green)}
+  .ic.orange{background:#fff5e6}.ic.orange svg{stroke:var(--orange)}
+  .main{flex:1;min-width:0}
+  .name{font-size:16px;font-weight:500;display:flex;align-items:center;gap:6px}
+  .ver{font-size:11px;font-weight:400;color:var(--muted);background:#f0f0f3;border-radius:6px;padding:1px 5px}
+  .toggle{width:51px;height:31px;border-radius:16px;background:#e3e3e8;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+                 box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .toggle.on::after{left:22px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}
+  .chip{font-size:11px;color:#48484e;background:#f2f2f7;border:.5px solid #e8e8ed;border-radius:6px;padding:2px 6px}
+  .chip.perm{color:#7a5b00;background:#fff8e6;border-color:#f2e3b8}
+  .preview{margin-top:10px;border:.5px dashed #d8d8de;border-radius:9px;padding:8px 10px;background:#fafafc}
+  .preview .pv-label{font-size:10.5px;color:var(--muted);margin-bottom:5px}
+  .pv{display:flex;align-items:center;gap:10px;font-size:12.5px}
+  .bar{height:5px;border-radius:3px;background:#e6e6ec;flex:1;overflow:hidden}
+  .bar i{display:block;height:100%;width:38%;background:var(--accent)}
+  .err{margin-top:9px;display:flex;align-items:center;gap:8px;background:#fff5e6;border-radius:9px;padding:8px 10px;
+       font-size:12px;color:#8a5a00;line-height:1.4}
+  .err .acts{margin-left:auto;display:flex;gap:10px;color:var(--accent);font-size:12px;white-space:nowrap}
+  .btns{display:flex;gap:8px;margin-top:11px}
+  .btn{flex:1;text-align:center;font-size:13px;padding:7px 0;border-radius:8px;background:#f1f1f5;color:#1c1c1e}
+  .btn.primary{background:var(--accent);color:#fff;font-weight:500}
+  .installer{display:flex;align-items:center;gap:11px;padding:11px 14px;background:var(--card);
+             border-radius:14px;margin:0 16px 10px}
+  .installer .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .tag{font-size:10.5px;color:var(--accent);background:#eef4ff;border-radius:5px;padding:2px 5px;margin-left:6px}
+  /* desktop */
+  .desktop{width:560px;background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.25);
+           display:flex;height:760px}
+  .side{width:196px;background:#ececf1;border-right:.5px solid var(--line);padding:14px 8px}
+  .side .it{font-size:13.5px;padding:7px 10px;border-radius:7px;color:#3c3c43}
+  .side .it.active{background:#dcdce3;font-weight:600}
+  .pane{flex:1;padding:16px 18px;overflow:auto}
+  .pane h1{font-size:20px;margin:2px 0 14px}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>移动端 · 390px</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav">
+      <div class="back"><span style="font-size:20px;line-height:1">‹</span> 设置</div>
+      <div class="title">插件</div><div class="add">＋</div>
+    </div>
+    <div class="body">
+      <div class="label">已安装</div>
+
+      <div class="card">
+        <div class="top">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0 3 3v2H9V6a3 3 0 0 0 3-3Z"/><rect x="4" y="8" width="16" height="14" rx="3"/><path d="M12 12v6"/></svg></div>
+          <div class="main"><div class="name">用量监控 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="chips"><span class="chip">会话页脚</span><span class="chip perm">读用量</span><span class="chip perm">读服务商</span></div>
+        <div class="preview">
+          <div class="pv-label">页脚现在长这样</div>
+          <div class="pv"><span>DeepSeek · 1.2M today</span><span style="color:#c47f00">峰时</span></div>
+          <div class="pv" style="margin-top:7px"><span style="color:var(--muted)">缓存命中</span><span class="bar"><i></i></span><span>38%</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <div class="ic green"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+          <div class="main"><div class="name">生词本 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="chips"><span class="chip">选中文本菜单</span><span class="chip">面板页</span><span class="chip perm">读选中文本</span></div>
+        <div class="btns"><div class="btn">打开面板</div><div class="btn">设置</div></div>
+      </div>
+
+      <div class="card">
+        <div class="top">
+          <div class="ic orange"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+          <div class="main"><div class="name">个人看板 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="chips"><span class="chip">独立页面</span><span class="chip perm">读写通知</span></div>
+        <div class="err">
+          <span>已停止：一次调用超时（20 秒）</span>
+          <span class="acts"><span>重试</span><span>日志</span></span>
+        </div>
+      </div>
+
+      <div class="label" style="padding-top:6px">内置 · 可安装</div>
+      <div class="installer">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 19h2"/></svg></div>
+        <div class="main"><div class="name" style="font-size:15px">小手机</div><div class="sub">独立页面 · 本地工具</div></div>
+        <div class="btn primary" style="flex:0 0 62px">安装</div>
+      </div>
+      <div class="installer">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10h.01M16 10h.01M9 15c1 1 2.2 1.5 3 1.5s2-.5 3-1.5"/></svg></div>
+        <div class="main"><div class="name" style="font-size:15px">QQ 机器人</div><div class="sub">输入拦截 · 回复改写</div></div>
+        <div class="btn primary" style="flex:0 0 62px">安装</div>
+      </div>
+      <div class="installer">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="15" r="3"/><path d="M8 12v3h5"/></svg></div>
+        <div class="main"><div class="name" style="font-size:15px">跳棋</div><div class="sub">会话内嵌页面 · 本地工具</div></div>
+        <div class="btn primary" style="flex:0 0 62px">安装</div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>桌面端 · 设置面板</h2>
+  <div class="desktop">
+    <div class="side">
+      <div class="it">通用</div><div class="it">外观</div><div class="it">模型</div>
+      <div class="it active">插件</div><div class="it">同步</div><div class="it">关于</div>
+    </div>
+    <div class="pane">
+      <h1>插件</h1>
+      <div class="card" style="margin:0 0 12px">
+        <div class="top">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0 3 3v2H9V6a3 3 0 0 0 3-3Z"/><rect x="4" y="8" width="16" height="14" rx="3"/><path d="M12 12v6"/></svg></div>
+          <div class="main"><div class="name">用量监控 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="chips"><span class="chip">会话页脚</span><span class="chip perm">读用量</span><span class="chip perm">读服务商</span></div>
+      </div>
+      <div class="card" style="margin:0 0 12px">
+        <div class="top">
+          <div class="ic green"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+          <div class="main"><div class="name">生词本 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="chips"><span class="chip">选中文本菜单</span><span class="chip">面板页</span><span class="chip perm">读选中文本</span></div>
+      </div>
+      <div class="card" style="margin:0 0 12px">
+        <div class="top">
+          <div class="ic orange"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+          <div class="main"><div class="name">个人看板 <span class="ver">0.1.0</span></div></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="err"><span>已停止：一次调用超时（20 秒）</span><span class="acts"><span>重试</span><span>日志</span></span></div>
+      </div>
+      <div class="note" style="margin-top:14px"><b>方案 B 的形状</b><br>
+        每个插件一张卡：出现在哪、要了什么权限、页脚长什么样，都在卡上说清。<br>
+        代价是列表变长——5 个插件就要滚两屏；桌面端还能接受，手机上会明显更长。</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

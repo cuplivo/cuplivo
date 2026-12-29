@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>用量监控面板 · B（新增 Meter）</title>
+<style>
+  :root{--bg:#0f1115;--card:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
+        --line:#1d2330;--ok:#34d399;--warn:#fbbf24;--crit:#f87171;--blue:#4f8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:36px;padding:32px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:36px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .screen{background:var(--bg);border-radius:26px;overflow:hidden;height:720px;display:flex;flex-direction:column;color:var(--fg)}
+  .nav{height:50px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line);position:relative}
+  .nav .b{color:var(--blue);font-size:16px}
+  .nav .t{position:absolute;left:0;right:0;text-align:center;font-size:16px;font-weight:600}
+  .nav .r{margin-left:auto;color:var(--sec);font-size:16px;display:flex;gap:14px}
+  .body{flex:1;overflow:auto;padding:12px}
+  .head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .head .k{font-size:12px;color:var(--mut)}
+  .head .v{font-size:15px;font-weight:600}
+  .head .f{margin-left:auto;font-size:11px;color:var(--mut)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .row1{display:flex;align-items:center;gap:8px;font-size:13px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+  .name{font-weight:600}
+  .cur{font-size:11px;color:var(--mut)}
+  .pill{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--sec)}
+  .right{margin-left:auto;font-size:11px;color:var(--sec);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:minmax(0,max-content) minmax(24px,1fr) max-content max-content;
+        column-gap:6px;row-gap:6px;align-items:center;margin-top:10px}
+  .gl{font-size:10px;color:var(--mut);max-width:5.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gt{height:6px;border-radius:3px;background:#1d2330;overflow:hidden}
+  .gt i{display:block;height:100%;border-radius:3px}
+  .gp{font-size:11px;color:var(--fg);font-variant-numeric:tabular-nums;text-align:right}
+  .gc{font-size:10px;color:var(--mut);text-align:right;min-width:36px;font-variant-numeric:tabular-nums}
+  .season{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sec);margin-top:10px;
+          padding-top:9px;border-top:1px solid var(--line)}
+  .season .d{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+  .ratio{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px;color:var(--sec)}
+  .ratio b{color:var(--fg);font-variant-numeric:tabular-nums}
+  .legend{margin-top:6px;font-size:11px;color:var(--mut);line-height:1.6}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.65}
+</style>
+</head>
+<body>
+<div>
+  <h2>B · 面板（新增 6px Meter 组件）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="b">‹</div><div class="t">用量监控</div>
+      <div class="r"><span>⟳</span><span>⋯</span></div></div>
+    <div class="body">
+      <div class="head"><span class="k">今日</span><span class="v">16.2M</span>
+        <span class="k">tokens</span><span class="f">全部 4 · 需关注 1</span></div>
+
+      <div class="card">
+        <div class="row1"><span class="dot"></span><span class="name">DeepSeek</span>
+          <span class="cur">当前</span><span class="pill">额度 62%</span>
+          <span class="right">今日 4.1M</span></div>
+
+        <div class="grid">
+          <span class="gl">周额度</span>
+          <span class="gt"><i style="width:62%;background:var(--warn)"></i></span>
+          <span class="gp">62%</span><span class="gc">2d 4h</span>
+
+          <span class="gl">月额度</span>
+          <span class="gt"><i style="width:18%;background:var(--ok)"></i></span>
+          <span class="gp">18%</span><span class="gc">12d</span>
+
+          <span class="gl">余额</span>
+          <span class="gt"><i style="width:74%;background:var(--ok)"></i></span>
+          <span class="gp">$24.6</span><span class="gc"></span>
+        </div>
+
+        <div class="season"><span class="d"></span><span>峰价</span>
+          <span style="color:var(--mut);margin-left:auto">切换 周一 09:00</span></div>
+
+        <div class="ratio">缓存 <b>3.24 : 1.00 : 0.368</b>（命中 : 未命中 : 输出）</div>
+        <div class="legend">写缓存与未细分不计入比例<br>今日 峰 61% · 谷 34% · 未知 5%</div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>B</b>：新增一个 `Meter` 组件（6 px 高、四列网格、阈值色落在条上），1:1 还原原设计：
+  标签 / 条 / 百分比 / 倒计时 严格对齐，三条额度只占 3×12 px。
+  <br><br>
+  代价：GenUI 目录从 21 个组件扩到 22 个，并补测试（宽高、阈值色、空值不画假条）。
+</div>
+</body>
+</html>

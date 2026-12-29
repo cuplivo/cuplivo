@@ -22,6 +22,11 @@ String sidePanelTabTitle(SidePanelTab tab, AppLocalizations l) => switch (tab) {
   PinnedTab() => l.sidePanelFiles,
   PreviewTab() => p.basename(tab.path),
   SubagentTab() => tab.title,
+  PluginTab() =>
+    tab.anchorLabel.isEmpty
+        ? (tab.pluginName.isEmpty ? tab.pluginId : tab.pluginName)
+        : '${tab.pluginName.isEmpty ? tab.pluginId : tab.pluginName} · '
+              '${tab.anchorLabel}',
   WebTab() =>
     tab.page?.title.isNotEmpty == true
         ? tab.page!.title
@@ -71,6 +76,7 @@ class SidePanelTabIcon extends StatelessWidget {
     return Icon(switch (value.kind) {
       SidePanelTabKind.topics => LucideIcons.messagesSquare,
       SidePanelTabKind.files => LucideIcons.folderCode,
+      SidePanelTabKind.plugin => LucideIcons.puzzle,
       _ => LucideIcons.fileText,
     }, size: 14);
   }

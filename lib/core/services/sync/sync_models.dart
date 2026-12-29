@@ -108,7 +108,6 @@ import 'workspace_path_key.dart';
 /// v10 peer would read one page as the whole conversation and delete every row
 /// the other pages carried, which is why this is a refusal and not a field a
 /// reader may ignore.
-///
 /// v12 deletes the LAN connection layer: the hello no longer advertises a
 /// listener port or candidate network addresses, because every session now
 /// crosses a tailcat tunnel to the one address the pairing stored. A v11 peer
@@ -141,7 +140,21 @@ import 'workspace_path_key.dart';
 /// `/sync/wsfile` route would answer a `kind`-carrying request as an unknown
 /// body — a whole file face silently never moving while both reports claimed
 /// success. Refused at hello like every other shape change.
-const int kSyncProtocolVersion = 14;
+///
+/// v16: plugin folders move onto the file plane (Cuplivo). A plugin's folder is
+/// the third file root kind ([SyncFileRootKind.pluginFolder]) instead of a
+/// `plugin-dir` blob: its files travel one at a time over `/sync/file`, its
+/// tables ride `SyncDeltaBatch.pluginFiles`, and its ledger lives in
+/// `SyncCheckpoint.pluginFiles`. The `plugin-dir` blob kind and the
+/// `pluginHashes` tables are gone, and a plugin row is a plain row again (its
+/// digest no longer covers the folder).
+///
+/// A v15 peer would see no `pluginFiles` table, plan nothing for the folders,
+/// and never speak the `plugin-folder` root kind: this device's files would sit
+/// still while both reports claimed success, and its own `pluginHashes` would be
+/// ignored here. Both ends move together, so this is refused at hello like every
+/// other shape change.
+const int kSyncProtocolVersion = 16;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons
@@ -422,7 +435,12 @@ enum SyncFileRootKind {
   /// One conversation's `sessions/<fileSessionId>/outputs/` directory — the
   /// files its tools produced, which is what a `kelivo://chat/outputs/…` link
   /// resolves to.
-  sessionOutputs('session-outputs');
+  sessionOutputs('session-outputs'),
+
+  /// One installed plugin's `<appData>/plugins/<id>/` directory — its code and
+  /// its own `data/`, minus the bookkeeping the plugin carrier never shared
+  /// (`.install.json`, `.superseded/`, the plane's own `.sync-*` scratch).
+  pluginFolder('plugin-folder');
 
   const SyncFileRootKind(this.wire);
 
@@ -449,7 +467,8 @@ enum SyncFileRootKind {
 typedef SyncWorkspaceFileTable = Map<String, WorkspaceFileStamp>;
 
 /// Every root's file table in one direction, by root id: a workspace id for
-/// `workspaceFiles`, a `Conversation.fileSessionId` for `sessionFiles`.
+/// `workspaceFiles`, a `Conversation.fileSessionId` for `sessionFiles`, a plugin
+/// id for `pluginFiles`.
 typedef SyncWorkspaceFileTables = Map<String, SyncWorkspaceFileTable>;
 
 /// One file a responder planned to fetch, could not land, and is asking the
@@ -809,6 +828,46 @@ enum SyncFailureReason {
   };
 }
 
+/// Why a kind's roots took no part in a session — the "why" half of an omission
+/// count, so the card can say which folder stopped syncing and what stopped it.
+///
+/// The wire values are what the ARB message selects on, so the row is one
+/// localized sentence built from the count and this reason rather than a
+/// fragment glued to a translated noun.
+enum SyncRootsOmittedReason {
+  /// A root's walk hit the file cap. An index over the cap is truncated, and a
+  /// truncated table would tell the peer that everything past it was deleted —
+  /// so the root is not advertised at all.
+  overCap('overCap'),
+
+  /// The advertised tables had to drop the root to stay inside their own cap.
+  /// Still owed, still silent unless it is named.
+  tableCap('tableCap'),
+
+  /// The folder, or a file inside it, could not be read: the index is
+  /// incomplete, and an incomplete table would read as a deletion.
+  unreadable('unreadable'),
+
+  /// The user turned the root's file sync off.
+  switchedOff('switchedOff'),
+
+  /// More than one of the above on the same kind, so the row cannot single one
+  /// out.
+  several('several');
+
+  final String wire;
+  const SyncRootsOmittedReason(this.wire);
+
+  static SyncRootsOmittedReason? tryParse(String? raw) => switch (raw) {
+    'overCap' => overCap,
+    'tableCap' => tableCap,
+    'unreadable' => unreadable,
+    'switchedOff' => switchedOff,
+    'several' => several,
+    _ => null,
+  };
+}
+
 /// The last session's outcome as stored on a peer record. Structured rather
 /// than a rendered summary so the panel can localize it — the engine's own
 /// `summary` is machine text built for logs.
@@ -885,6 +944,27 @@ class SyncPeerReport {
   /// have.
   final int workspacesOmitted;
 
+  /// Why those workspaces took no part — over the file cap, over the table cap,
+  /// unreadable, or switched off. Carried so the card's row can say it: a count
+  /// without a reason reads as a bug in the sync panel rather than as a switch
+  /// the user can flip.
+  final SyncRootsOmittedReason? workspacesOmittedReason;
+
+  /// Plugin folders this device shared no content for this session, and why —
+  /// the plugin face of [workspacesOmitted]. A plugin root over the file cap (a
+  /// shipped `.git/`, a huge `node_modules/`) advertises nothing, so it plans
+  /// nothing and moves nothing, and without these two fields the card called it
+  /// "Up to date" while it synced nothing, forever.
+  final int pluginRootsOmitted;
+  final SyncRootsOmittedReason? pluginRootsOmittedReason;
+
+  /// Conversation output roots that shared no content, and why — the third file
+  /// kind, whose roots have no switch: only the caps and an unreadable folder can
+  /// leave one out, and none of them is a "miss" (`sessionFilesMissing` is a file
+  /// this device wanted and could not apply; an unadvertised root is not that).
+  final int sessionRootsOmitted;
+  final SyncRootsOmittedReason? sessionRootsOmittedReason;
+
   /// Conversation outputs (#1160) in either direction, the same three numbers
   /// the workspace face has carried since slice 18: files this device landed or
   /// pushed, files it wanted and could not apply, and files the peer asked for
@@ -894,6 +974,33 @@ class SyncPeerReport {
   final int sessionFiles;
   final int sessionFilesMissing;
   final int sessionFilesPushed;
+
+  /// Plugin folders, the third root kind the file plane serves: files this
+  /// device moved (landed here, or pushed to the peer), the bytes they carried,
+  /// and the four outcomes a card must never leave silent — a deletion, a
+  /// merge, a replacement and a file that could not be applied.
+  ///
+  /// Protocol 15 carried these as blobs; protocol 16 moved them onto the file
+  /// plane, and without these fields a session that installed or updated a
+  /// plugin reported "up to date" to a card that prints nothing else.
+  final int pluginFiles;
+  final int pluginBytes;
+  final int pluginFilesRemoved;
+  final int pluginFilesMerged;
+  final int pluginFilesReplaced;
+  final int pluginFilesMissing;
+
+  /// Plugin *rows* this device removed because the peer uninstalled the plugin.
+  /// A whole-plugin uninstall is a row deletion: the uninstalling side stops
+  /// advertising the folder, so the file plane has no files to count, and
+  /// without this the card said "Up to date" for a session that removed one.
+  final int pluginsRemoved;
+
+  /// Files the peer asked for and this session could not deliver, per kind. Owed,
+  /// not lost — the peer keeps the entry unadvanced and asks again — but a push
+  /// that quietly did nothing must not read as a session that sent everything.
+  final int pluginPushFailed;
+  final int sessionPushFailed;
 
   /// Files the peer asked for and this session could not deliver, split by kind.
   /// Owed, not lost: the peer keeps the entry unadvanced and asks again next
@@ -958,9 +1065,23 @@ class SyncPeerReport {
     this.workspaceFilesMissing = 0,
     this.workspaceFoldersKept = 0,
     this.workspacesOmitted = 0,
+    this.workspacesOmittedReason,
+    this.pluginRootsOmitted = 0,
+    this.pluginRootsOmittedReason,
+    this.sessionRootsOmitted = 0,
+    this.sessionRootsOmittedReason,
     this.sessionFiles = 0,
     this.sessionFilesMissing = 0,
     this.sessionFilesPushed = 0,
+    this.pluginFiles = 0,
+    this.pluginBytes = 0,
+    this.pluginFilesRemoved = 0,
+    this.pluginFilesMerged = 0,
+    this.pluginFilesReplaced = 0,
+    this.pluginFilesMissing = 0,
+    this.pluginsRemoved = 0,
+    this.pluginPushFailed = 0,
+    this.sessionPushFailed = 0,
     this.workspacePushFailed = 0,
     this.blobsPushFailed = 0,
     this.entityRowsLost = 0,
@@ -995,9 +1116,26 @@ class SyncPeerReport {
     'workspaceFilesMissing': workspaceFilesMissing,
     'workspaceFoldersKept': workspaceFoldersKept,
     'workspacesOmitted': workspacesOmitted,
+    if (workspacesOmittedReason != null)
+      'workspacesOmittedReason': workspacesOmittedReason!.wire,
+    if (pluginRootsOmitted > 0) 'pluginRootsOmitted': pluginRootsOmitted,
+    if (pluginRootsOmittedReason != null)
+      'pluginRootsOmittedReason': pluginRootsOmittedReason!.wire,
+    if (sessionRootsOmitted > 0) 'sessionRootsOmitted': sessionRootsOmitted,
+    if (sessionRootsOmittedReason != null)
+      'sessionRootsOmittedReason': sessionRootsOmittedReason!.wire,
     if (sessionFiles > 0) 'sessionFiles': sessionFiles,
     if (sessionFilesMissing > 0) 'sessionFilesMissing': sessionFilesMissing,
     if (sessionFilesPushed > 0) 'sessionFilesPushed': sessionFilesPushed,
+    if (pluginFiles > 0) 'pluginFiles': pluginFiles,
+    if (pluginBytes > 0) 'pluginBytes': pluginBytes,
+    if (pluginFilesRemoved > 0) 'pluginFilesRemoved': pluginFilesRemoved,
+    if (pluginFilesMerged > 0) 'pluginFilesMerged': pluginFilesMerged,
+    if (pluginFilesReplaced > 0) 'pluginFilesReplaced': pluginFilesReplaced,
+    if (pluginFilesMissing > 0) 'pluginFilesMissing': pluginFilesMissing,
+    if (pluginsRemoved > 0) 'pluginsRemoved': pluginsRemoved,
+    if (pluginPushFailed > 0) 'pluginPushFailed': pluginPushFailed,
+    if (sessionPushFailed > 0) 'sessionPushFailed': sessionPushFailed,
     if (workspacePushFailed > 0) 'workspacePushFailed': workspacePushFailed,
     if (blobsPushFailed > 0) 'blobsPushFailed': blobsPushFailed,
     'entityRowsLost': entityRowsLost,
@@ -1034,9 +1172,29 @@ class SyncPeerReport {
         (json['workspaceFilesMissing'] as num?)?.toInt() ?? 0,
     workspaceFoldersKept: (json['workspaceFoldersKept'] as num?)?.toInt() ?? 0,
     workspacesOmitted: (json['workspacesOmitted'] as num?)?.toInt() ?? 0,
+    workspacesOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['workspacesOmittedReason'] as String?,
+    ),
+    pluginRootsOmitted: (json['pluginRootsOmitted'] as num?)?.toInt() ?? 0,
+    pluginRootsOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['pluginRootsOmittedReason'] as String?,
+    ),
+    sessionRootsOmitted: (json['sessionRootsOmitted'] as num?)?.toInt() ?? 0,
+    sessionRootsOmittedReason: SyncRootsOmittedReason.tryParse(
+      json['sessionRootsOmittedReason'] as String?,
+    ),
     sessionFiles: (json['sessionFiles'] as num?)?.toInt() ?? 0,
     sessionFilesMissing: (json['sessionFilesMissing'] as num?)?.toInt() ?? 0,
     sessionFilesPushed: (json['sessionFilesPushed'] as num?)?.toInt() ?? 0,
+    pluginFiles: (json['pluginFiles'] as num?)?.toInt() ?? 0,
+    pluginBytes: (json['pluginBytes'] as num?)?.toInt() ?? 0,
+    pluginFilesRemoved: (json['pluginFilesRemoved'] as num?)?.toInt() ?? 0,
+    pluginFilesMerged: (json['pluginFilesMerged'] as num?)?.toInt() ?? 0,
+    pluginFilesReplaced: (json['pluginFilesReplaced'] as num?)?.toInt() ?? 0,
+    pluginFilesMissing: (json['pluginFilesMissing'] as num?)?.toInt() ?? 0,
+    pluginsRemoved: (json['pluginsRemoved'] as num?)?.toInt() ?? 0,
+    pluginPushFailed: (json['pluginPushFailed'] as num?)?.toInt() ?? 0,
+    sessionPushFailed: (json['sessionPushFailed'] as num?)?.toInt() ?? 0,
     workspacePushFailed: (json['workspacePushFailed'] as num?)?.toInt() ?? 0,
     blobsPushFailed: (json['blobsPushFailed'] as num?)?.toInt() ?? 0,
     entityRowsLost: (json['entityRowsLost'] as num?)?.toInt() ?? 0,
@@ -1194,9 +1352,9 @@ class SyncBlobEntry {
   static const String kindFile = 'file';
   static const String kindSkillDir = 'skill-dir';
 
-  /// The two kinds the wire accepts, and the only values a parsed entry may
+  /// The kinds the wire accepts, and the only values a parsed entry may
   /// carry: everything downstream branches on [kind], so an unknown one is a
-  /// dropped entry rather than a third behaviour nobody wrote.
+  /// dropped entry rather than a behaviour nobody wrote.
   static const Set<String> kinds = {kindFile, kindSkillDir};
 
   final String kind;
@@ -1304,6 +1462,16 @@ class SyncDeltaBatch {
   /// beats as the first: one file plane moves both.
   final SyncWorkspaceFileTables sessionFiles;
 
+  /// Every plugin folder this device shares content for (protocol 16), keyed by
+  /// plugin id. The third root kind rides the same beats as the other two: one
+  /// file plane moves every kind, and a plugin's code and `data/` are just files
+  /// in one more root.
+  ///
+  /// A root absent from this map is one this device has no opinion about — the
+  /// plugin is not installed here, or the user holds it local-only — and the
+  /// peer then plans nothing for it, in either direction.
+  final SyncWorkspaceFileTables pluginFiles;
+
   const SyncDeltaBatch(
     this.subtrees, {
     this.business = const SyncBusinessPayload(),
@@ -1311,6 +1479,7 @@ class SyncDeltaBatch {
     this.skillHashes = const {},
     this.workspaceFiles = const {},
     this.sessionFiles = const {},
+    this.pluginFiles = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -1326,6 +1495,12 @@ class SyncDeltaBatch {
     },
     'sessionFiles': {
       for (final entry in sessionFiles.entries)
+        entry.key: {
+          for (final file in entry.value.entries) file.key: file.value.toJson(),
+        },
+    },
+    'pluginFiles': {
+      for (final entry in pluginFiles.entries)
         entry.key: {
           for (final file in entry.value.entries) file.key: file.value.toJson(),
         },
@@ -1353,6 +1528,7 @@ class SyncDeltaBatch {
     },
     workspaceFiles: _fileTablesFromJson(json['workspaceFiles']),
     sessionFiles: _fileTablesFromJson(json['sessionFiles']),
+    pluginFiles: _fileTablesFromJson(json['pluginFiles']),
   );
 
   /// Reads one message's file tables. A table whose entries all fail to parse
@@ -1604,6 +1780,14 @@ class SyncCheckpoint {
   /// local output as new, which is conservative in both directions.
   final Map<String, Map<String, SyncAgreedFile>> sessionFiles;
 
+  /// Per plugin folder, the same ledger as [workspaceFiles], keyed by plugin id
+  /// (protocol 16). A checkpoint written by a protocol-15 build has no such
+  /// table — that build carried plugin folders as zip blobs — which reads as
+  /// "nothing was ever agreed" for every plugin root: the first session offers
+  /// each local file as new, which is conservative in both directions and costs
+  /// one re-transfer.
+  final Map<String, Map<String, SyncAgreedFile>> pluginFiles;
+
   /// What this device still owes itself: conversations and the business face
   /// whose *apply* it deferred (a generation writing there, or a restore
   /// holding the write fence). Advertised in the next hello so the peer knows
@@ -1627,6 +1811,7 @@ class SyncCheckpoint {
     this.skillHashes = const {},
     this.workspaceFiles = const {},
     this.sessionFiles = const {},
+    this.pluginFiles = const {},
     this.unappliedConversations = const [],
     this.unappliedBusiness = false,
     this.peerEpoch = 0,
@@ -1660,6 +1845,15 @@ class SyncCheckpoint {
     if (sessionFiles.isNotEmpty)
       'sessionFiles': {
         for (final root in sessionFiles.entries)
+          if (root.value.isNotEmpty)
+            root.key: {
+              for (final file in root.value.entries)
+                file.key: file.value.toJson(),
+            },
+      },
+    if (pluginFiles.isNotEmpty)
+      'pluginFiles': {
+        for (final root in pluginFiles.entries)
           if (root.value.isNotEmpty)
             root.key: {
               for (final file in root.value.entries)
@@ -1706,9 +1900,19 @@ class SyncCheckpoint {
       if (json['pendingBlobs'] is Map)
         for (final entry
             in (json['pendingBlobs'] as Map).cast<String, dynamic>().entries)
-          entry.key.toString(): SyncBlobEntry.fromJson(
-            (entry.value as Map).cast<String, dynamic>(),
-          ),
+          // A kind this build no longer has (v15's `plugin-dir`, which protocol
+          // 16 replaced with the plugin-folder file root) can never be served:
+          // folding it in would re-request it every session, 404, and report it
+          // missing forever. The checkpoint is where a retired kind stops
+          // existing, so the entry is dropped on read.
+          if (SyncBlobEntry.kinds.contains(
+            SyncBlobEntry.fromJson(
+              (entry.value as Map).cast<String, dynamic>(),
+            ).kind,
+          ))
+            entry.key.toString(): SyncBlobEntry.fromJson(
+              (entry.value as Map).cast<String, dynamic>(),
+            ),
     },
     skillHashes: {
       if (json['skillHashes'] is Map)
@@ -1718,6 +1922,7 @@ class SyncCheckpoint {
     },
     workspaceFiles: _fileLedgerFromJson(json['workspaceFiles']),
     sessionFiles: _fileLedgerFromJson(json['sessionFiles']),
+    pluginFiles: _fileLedgerFromJson(json['pluginFiles']),
     unappliedConversations: [
       for (final id in (json['unapplied'] as List? ?? const [])) id.toString(),
     ],

@@ -239,6 +239,18 @@ abstract final class UiCatalog {
             defaultValue: 'body',
             choices: ['title', 'body', 'caption', 'mono'],
           ),
+          'tone': const UiPropertySpec(
+            UiValueType.string,
+            defaultValue: 'none',
+            choices: [
+              'none',
+              'neutral',
+              'success',
+              'warning',
+              'error',
+              'primary',
+            ],
+          ),
         },
         textPolicy: UiTextPolicy.text,
         semanticFields: ['text'],

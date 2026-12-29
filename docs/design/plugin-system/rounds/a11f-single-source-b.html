@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11f · 方案 B：结果为准</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11f · 方案 B</p>
+  <h1>结果就是棋局，插件不留状态</h1>
+  <p class="lede">插件变成一个函数：给它「上一盘面 + 这一手」，它算出「新盘面」。状态只有消息里那一份，同步就只有一条线。</p>
+
+  <h2>要新增的那条宿主机制</h2>
+  <div class="card">
+    <p>现在插件的工具处理拿不到「上一次的结果」——它跑在默认实例里，<code>context()</code> 是空的。所以 B 要先加一条：调用 <code>plg__&lt;id&gt;__&lt;tool&gt;</code> 时，宿主把<b>本会话里该插件最近一次的结果</b>作为第三个参数交给页面：</p>
+    <pre>window.cuplivoTool(name, args, previous)</pre>
+    <p class="fine">找最近一次结果要走消息表；没有索引，只能扫本会话的 part（今天 <code>pluginMessageIndexForCall</code> 那类扫描的同一路子）。</p>
+  </div>
+
+  <h2>流程</h2>
+  <pre>模型调用 board(move, line)
+  → 宿主找到上次结果 previous（本会话、本插件）
+  → 插件：next = apply(previous.board, move, turn)
+  → 结果写回 part（唯一真值）
+  → 页面打开/推送时拿这份结果画
+
+用户点一格
+  → 页面 submit（A11c）→ 写回 part → 触发下一轮</pre>
+
+  <h2>好处</h2>
+  <ul>
+    <li>同步只有一条线：消息 part。插件目录里没有状态，换设备/备份不会出现「文件和消息各说一套」。</li>
+    <li>棋局随对话走：导出/归档一份对话，棋局也在里面。</li>
+    <li>插件无状态，重放容易：同一条消息序列算出同一个盘面。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>要新加「把上一次结果交给工具」这条宿主机制，并决定它找不到时怎么办（开局？拒绝？）。</li>
+    <li>扫消息表找上次结果没有索引，会话很长时会慢；要么限制在最近 N 条，要么加一个「本会话该插件的最近结果」的小索引（那就是新存储，绕回问题本身）。</li>
+    <li>页面在没有对话上下文时（比如从插件列表直接打开）没有盘面可画。</li>
+    <li>一次生成里两次调用会看到同一份 previous（第二次的 previous 还是旧的），仍要靠 <code>pendingUser</code> 拦。</li>
+  </ul>
+
+  <h2>它比 A 好的地方</h2>
+  <ul>
+    <li>「同步方便」是结构性的：只有一个写入点。</li>
+    <li>不会出现卡片显示旧盘、store 是新盘这种两处真相。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">工具处理所在的实例没有页面上下文：<code>plugin_web_client.dart:465-495</code>（默认实例无 <code>_contexts[key]</code>）；结果写回 part 的既有路径：<code>chat_service.dart:4682-4719</code>；消息 part 的同步时钟：<code>sync_family_registry.dart:259-288</code>。</p>
+</main>
+</body>
+</html>

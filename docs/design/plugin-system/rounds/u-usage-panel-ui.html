@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>用量统计面板 · WebView</title>
+<style>
+  :root{--bg:#0f1115;--card:#151922;--fg:#dbe2ee;--sec:#a9b2c5;--mut:#8b94a8;
+        --line:#1d2330;--ok:#34d399;--warn:#fbbf24;--blue:#4f8cff;--violet:#a78bfa;--grey:#6b7280}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:36px;padding:32px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:36px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+  .screen{background:var(--bg);border-radius:26px;overflow:hidden;height:720px;display:flex;flex-direction:column;color:var(--fg)}
+  .nav{height:50px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line);position:relative;flex:0 0 auto}
+  .nav .b{color:var(--blue);font-size:16px}
+  .nav .t{position:absolute;left:0;right:0;text-align:center;font-size:16px;font-weight:600}
+  .nav .r{margin-left:auto;color:var(--sec);font-size:16px;display:flex;gap:14px}
+  .body{flex:1;overflow:auto;padding:12px}
+  .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+  .tot .k{font-size:12px;color:var(--mut)}
+  .tot .v{font-size:17px;font-weight:600}
+  .chips{display:flex;gap:8px;margin-bottom:12px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sec)}
+  .chip.on{background:rgba(79,140,255,.16);border-color:rgba(79,140,255,.5);color:#cfe0ff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:9px}
+  .r1{display:flex;align-items:baseline;gap:8px}
+  .nm{font-size:13.5px;font-weight:600}
+  .pv{font-size:11px;color:var(--mut)}
+  .amt{margin-left:auto;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--sec)}
+  .share{height:5px;border-radius:3px;background:#1d2330;margin-top:8px;overflow:hidden}
+  .share i{display:block;height:100%;background:var(--blue);border-radius:3px}
+  .ratio{display:flex;gap:10px;margin-top:8px;font-size:11.5px;font-variant-numeric:tabular-nums}
+  .ratio span{display:inline-flex;align-items:center;gap:5px}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block}
+  .hit{color:var(--ok)}.miss{color:var(--blue)}.out{color:var(--violet)}
+  .season{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:11px;color:var(--mut)}
+  .season .d{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+  .season b{color:var(--sec);font-variant-numeric:tabular-nums;font-weight:500}
+  .sub{margin:2px 0 9px 12px;border-left:1px solid var(--line);padding-left:10px}
+  .sub .row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sec);padding:4px 0}
+  .sub .row .amt{font-size:11.5px}
+  .note{max-width:400px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.65}
+  .menu{position:absolute;right:10px;top:44px;background:#0b0e13;border:1px solid #363d4d;border-radius:10px;
+        overflow:hidden;width:170px;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:5}
+  .menu div{padding:10px 14px;font-size:13px;border-bottom:1px solid var(--line)}
+  .menu div:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>1 · 按供应商（⋯ 菜单展开）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="b">‹</div><div class="t">用量统计</div>
+      <div class="r"><span>⟳</span><span>⋯</span></div></div>
+    <div class="body">
+      <div class="tot"><span class="k">今日</span><span class="v">16.2M</span><span class="k">tokens</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+
+      <div class="card">
+        <div class="r1"><span class="nm">DeepSeek</span><span class="pv">当前</span>
+          <span class="amt">12.4M</span></div>
+        <div class="share"><i style="width:77%"></i></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--ok)"></i>命中 <b class="hit">3.24</b></span>
+          <span><i class="sw" style="background:var(--blue)"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:var(--violet)"></i>输出 <b class="out">0.368</b></span>
+        </div>
+        <div class="season"><i class="d"></i><span>峰 61 : 谷 39</span>
+          <span>· 距下次切换 <b>2h 14m</b></span></div>
+      </div>
+      <div class="sub">
+        <div class="row"><span>deepseek-v3</span><span class="amt">9.8M</span></div>
+        <div class="row"><span>deepseek-r1</span><span class="amt">2.6M</span></div>
+      </div>
+
+      <div class="card">
+        <div class="r1"><span class="nm">Moonshot</span><span class="amt">3.1M</span></div>
+        <div class="share"><i style="width:19%"></i></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--ok)"></i>命中 <b class="hit">1.12</b></span>
+          <span><i class="sw" style="background:var(--blue)"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:var(--violet)"></i>输出 <b class="out">0.204</b></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="r1"><span class="nm">OpenRouter</span><span class="amt">0.7M</span></div>
+        <div class="share"><i style="width:4%"></i></div>
+      </div>
+    </div>
+    <div class="menu"><div>管理插件</div><div>刷新</div></div>
+  </div></div>
+</div>
+
+<div>
+  <h2>2 · 按助手（选一个助手后收窄）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="b">‹</div><div class="t">用量统计</div>
+      <div class="r"><span>⟳</span><span>⋯</span></div></div>
+    <div class="body">
+      <div class="tot"><span class="k">今日</span><span class="v">16.2M</span><span class="k">tokens</span></div>
+      <div class="chips"><span class="chip">按供应商</span><span class="chip on">按助手</span></div>
+
+      <div class="card">
+        <div class="r1"><span class="nm">默认助手</span><span class="pv">7 个会话</span>
+          <span class="amt">9.6M</span></div>
+        <div class="share"><i style="width:59%"></i></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--ok)"></i>命中 <b class="hit">2.91</b></span>
+          <span><i class="sw" style="background:var(--blue)"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:var(--violet)"></i>输出 <b class="out">0.331</b></span>
+        </div>
+        <div class="season"><i class="d"></i><span>峰 58 : 谷 42</span></div>
+      </div>
+      <div class="sub">
+        <div class="row"><span>周报草稿</span><span class="amt">4.2M</span></div>
+        <div class="row"><span>重构方案讨论</span><span class="amt">3.1M</span></div>
+        <div class="row"><span>翻译整篇文档</span><span class="amt">2.3M</span></div>
+      </div>
+
+      <div class="card">
+        <div class="r1"><span class="nm">代码审查</span><span class="pv">3 个会话</span>
+          <span class="amt">6.6M</span></div>
+        <div class="share"><i style="width:41%"></i></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:var(--ok)"></i>命中 <b class="hit">4.05</b></span>
+          <span><i class="sw" style="background:var(--blue)"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:var(--violet)"></i>输出 <b class="out">0.412</b></span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>规则</b>：比例三段各自着色（命中绿 / 未命中蓝 / 输出紫），分母固定是"未命中 = 1"；
+  写缓存与未细分不进比例。行内细条是该行占今日总量的份额，不是额度。<br><br>
+  <b>两维</b>：顶部切换主维度；点某一行的名字 = 把另一维收窄到它（这里第一屏点了 DeepSeek，
+  所以下面是它的模型）。再点一次取消收窄。<br><br>
+  <b>倒计时</b>：只显示"距下次峰谷切换 2h 14m"，由宿主给的时间戳本地递减。
+</div>
+
+</body>
+</html>

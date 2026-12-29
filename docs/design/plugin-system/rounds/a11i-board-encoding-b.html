@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11i · 方案 B：保持 64 数组</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#6b3fd4;--soft:#f1ecff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11i · 方案 B</p>
+  <h1>盘面继续用 64 格数组</h1>
+  <p class="lede">不改编码：<code>""</code> / <code>"black"</code> / <code>"white"</code> 的 64 项数组就是形状，谁看都一样，不需要任何转换。</p>
+
+  <h2>今天的形状</h2>
+  <pre>"board": ["","","","","","","","",
+          "","","","white","black","","","", ... 共 64 项]</pre>
+
+  <h2>好处</h2>
+  <ul>
+    <li>零转换、零格式歧义：宿主、插件、页面看到的都是同一份。</li>
+    <li>历史结果永远可读；新增样例不必记 <code>.BW</code> 的含义。</li>
+    <li>没有「旧结果是什么形状」这个问题。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>约 700 字节/次，一局二十次调用就多出十几 KB 上下文；模型要数索引才知道 d3 是第几个。</li>
+    <li>模型读盘容易读错行列（尤其在做长对局时），错一手就被规则拒一次。</li>
+    <li>卡片与调试输出都难一眼看懂。</li>
+  </ul>
+
+  <h2>它比 A 好在哪</h2>
+  <ul>
+    <li>没有形状校验要写，也没有「旧格式」要兼容。</li>
+    <li>任何插件作者都能从 <code>""/"black"/"white"</code> 三个值读懂，不需要学新记号。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">当前编码在 <code>cpl-othello/main.js</code> 的 <code>opening</code>/<code>isBoard</code> 与页面的 <code>drawBoard</code> 里；卡片直接展示结果 JSON（<code>plugin_tool_result_entry.dart:52</code>）。</p>
+</main>
+</body>
+</html>

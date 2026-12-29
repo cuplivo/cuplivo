@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U4｜插件面板页与 WebView 页</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--fg:#111;--muted:#8a8a8e;--line:#e5e5ea;--accent:#0a84ff;
+        --green:#34c759;--orange:#ff9f0a}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:40px;padding:40px;flex-wrap:wrap;align-items:flex-start}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:#000;border-radius:44px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:780px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 12px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);gap:10px;flex:0 0 auto}
+  .nav .back{color:var(--accent);font-size:19px;width:22px}
+  .nav .t{font-size:16px;font-weight:600;flex:1;text-align:center;margin-right:22px}
+  .nav .act{color:var(--accent);font-size:13px;display:flex;gap:12px}
+  .body{flex:1;overflow:auto;padding:14px 12px}
+  .card{background:var(--card);border-radius:14px;padding:13px 14px;margin-bottom:12px}
+  .card h3{margin:0 0 3px;font-size:15.5px;font-weight:600}
+  .card .ph{font-size:12px;color:var(--muted);margin-bottom:2px}
+  .card .def{font-size:13.5px;line-height:1.5;color:#3c3c43;margin-top:6px}
+  .tags{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .tag{font-size:11px;background:#f2f2f7;border:.5px solid #e8e8ed;border-radius:6px;padding:2px 6px;color:#48484e}
+  .muted-line{font-size:12px;color:var(--muted);text-align:center;padding:8px 0 2px}
+  /* webview */
+  .web{flex:1;background:#0f1115;display:flex;flex-direction:column}
+  .web .inner{flex:1;padding:18px 16px;color:#e6e6ea}
+  .web h1{font-size:19px;margin:0 0 4px;font-weight:600}
+  .web .sub{font-size:12.5px;color:#9b9ba4;margin-bottom:16px}
+  .ring{width:150px;height:150px;border-radius:50%;margin:8px auto 18px;
+        background:conic-gradient(#5b8cff 0 62%, #23262e 62% 100%);display:grid;place-items:center}
+  .ring .in{width:118px;height:118px;border-radius:50%;background:#0f1115;display:grid;place-items:center;
+            text-align:center}
+  .ring .in b{font-size:26px;font-weight:600;display:block}
+  .ring .in span{font-size:11px;color:#9b9ba4}
+  .rowz{display:flex;gap:10px}
+  .tile{flex:1;background:#171a20;border-radius:12px;padding:12px}
+  .tile .k{font-size:11px;color:#9b9ba4}
+  .tile .v{font-size:17px;font-weight:600;margin-top:3px}
+  .footnote{font-size:10.5px;color:#6c6c76;text-align:center;padding:10px 14px 16px;line-height:1.5}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+  .mark{outline:2px dashed var(--accent);outline-offset:3px}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>A｜插件面板页（GenUI，宿主画）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back">‹</div><div class="t">生词本</div><div class="act"><span>过滤</span><span>更多</span></div></div>
+    <div class="body">
+      <div class="card">
+        <h3>serendipity</h3>
+        <div class="ph">/ˌserənˈdɪpəti/ · 名词</div>
+        <div class="def">意外发现珍奇事物的本领；机缘凑巧。<br>例句：<i>Finding that café was pure serendipity.</i></div>
+        <div class="tags"><span class="tag">今天</span><span class="tag">第 3 次遇见</span><span class="tag">来自 2 个对话</span></div>
+      </div>
+      <div class="card">
+        <h3>resilient</h3>
+        <div class="ph">/rɪˈzɪliənt/ · 形容词</div>
+        <div class="def">有弹性的；能迅速恢复的。<br>例句：<i>She stayed resilient through the setback.</i></div>
+        <div class="tags"><span class="tag">昨天</span><span class="tag">第 1 次遇见</span></div>
+      </div>
+      <div class="card">
+        <h3>ubiquitous</h3>
+        <div class="ph">/juːˈbɪkwɪtəs/ · 形容词</div>
+        <div class="def">无处不在的。<br>例句：<i>Smartphones are ubiquitous now.</i></div>
+        <div class="tags"><span class="tag">3 天前</span><span class="tag">第 7 次遇见</span></div>
+      </div>
+      <div class="muted-line">已全部加载 · 共 42 条</div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>B｜WebView 页（插件自己的 HTML）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back">‹</div><div class="t">个人看板</div><div class="act"><span>刷新</span></div></div>
+    <div class="web">
+      <div class="inner">
+        <h1>专注</h1>
+        <div class="sub">本周已专注 4 小时 12 分 · 连续 6 天</div>
+        <div class="ring mark"><div class="in"><div><b>25:00</b><span>正在专注</span></div></div></div>
+        <div class="rowz">
+          <div class="tile"><div class="k">今天</div><div class="v">2 段</div></div>
+          <div class="tile"><div class="k">最长</div><div class="v">50 分</div></div>
+          <div class="tile"><div class="k">中断</div><div class="v">1 次</div></div>
+        </div>
+        <div class="footnote">离开本页不会打断计时——进度存在插件自己的数据里。<br>
+          这个页面不能联网，也看不到宿主的文件与密钥。</div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div style="max-width:390px">
+  <h2>两个页面的共同规矩</h2>
+  <div class="note">
+    <b>外壳由宿主画</b>：返回、标题、刷新、更多——插件不画导航栏，所以它无法伪装成宿主页面。<br><br>
+    <b>面板页（A）用 GenUI</b>：主题、暗色、字号缩放、无障碍全部免费，插件只交数据。<br><br>
+    <b>WebView 页（B）是逃生舱</b>：<code>file://</code> 与内容访问关闭、外链取消、
+    CSP 无 <code>connect-src</code>、每个桥调用逐次查能力。它也不能读宿主的 provider 密钥或文件路径。<br><br>
+    <b>专注计时的关键</b>：计时状态在插件数据里，不在页面里——用户去主页聊天再回来，进度接着走。
+    这条要在验收里单独测。
+  </div>
+</div>
+
+</body>
+</html>

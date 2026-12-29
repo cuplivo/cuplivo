@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11i · 盘面换成行字符串</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11.5px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11i · 方案 A</p>
+  <h1>盘面就是八行字符串</h1>
+  <p class="lede">现在回给模型的是一串 64 个 <code>""</code>/<code>"black"</code>/<code>"white"</code>——JSON 里约 700 字节，模型还得数格子。换成八行 <code>"....BW.."</code> 之后，它一眼能看出棋盘形状，宿主与页面各写三行解析。</p>
+
+  <h2>同一个盘面，两种写法</h2>
+  <pre>// 现在（约 700 字节，模型要数到第几个才是 d3）
+"board": ["","","","","","","","",
+          "",... 64 项 ...]
+
+// 改后（约 80 字节，行 1 在下、列 a 在左）
+"board": [
+  "........",   // 1
+  "........",   // 2
+  "........",   // 3
+  "...WB...",   // 4  ← d4 白、e4 黑
+  "...BW...",   // 5  ← d5 黑、e5 白
+  "........",   // 6
+  "........",   // 7
+  "........"    // 8
+]
+// B=黑 W=白 .=空；坐标 a1 是 board[0][0]，d3 是 board[2][3]</pre>
+
+  <h2>三方各改一点</h2>
+  <table>
+    <tr><th>谁</th><th>改什么</th></tr>
+    <tr><td>插件 main.js</td><td>内部仍用 64 格（规则代码不动），只在 <code>viewOf</code> 出口转八行；入口把八行读回 64 格</td></tr>
+    <tr><td>页面</td><td>画的时候逐行取字符；<code>B</code>/<code>W</code>/<code>.</code> 三个字符即可</td></tr>
+    <tr><td>宿主</td><td>不解析：它只是把结果原样交给模型与卡片。只有「参数里出现 board」时才需要校验形状</td></tr>
+  </table>
+
+  <h2>校验（别让坏盘混进来）</h2>
+  <ul>
+    <li>必须恰好 8 行、每行 8 个字符、字符只在 <code>.BW</code> 里——否则 <code>{ok:false, error:"board must be 8 rows of 8 (.BW)"}</code>。</li>
+    <li>比分仍由字符数出来（<code>B</code> 计数、<code>W</code> 计数），绝不另存。</li>
+    <li>页面渲染时若形状不对，显示「这次结果里的盘面不合法」而不是画半张。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>一次形状转换在插件与页面各一份（三行）；有测试钉住方向：a1 在左上、第 8 行在最下。</li>
+    <li>旧结果（64 数组）在历史卡片里仍会存在：卡片要能读两种形状，或者只认新形状并把旧的标成「旧格式」。</li>
+    <li>模型若把 <code>.BW</code> 记成 <code>.XO</code> 之类，回传的盘面会被拒——描述里写明三个字符。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不改成 FEN 之类的外部记号：这里只有两种子，八行字符串已经够短，也不必让模型记一套外来语法。</li>
+    <li>不在宿主层统一转：宿主只传值，转形状是插件自己的事。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">出口：<code>cpl-othello/main.js</code> 的 <code>viewOf</code>（<code>board: game.board</code>）；入口：页面 <code>drawBoard</code> 与 <code>main.js</code> 的 <code>isBoard</code>；卡片与模型看到的是同一份结果 JSON（<code>plugin_tool_result_entry.dart:52</code>）。</p>
+</main>
+</body>
+</html>

@@ -119,10 +119,13 @@ void main() {
       );
       await chat.createSubtasks(parent.id, message.id, [child]);
       final stopping = <String?>[];
+      final removed = <String>[];
       chat.beforeRemovingSubtask = (id, {messages, group}) async =>
           stopping.add(id);
+      chat.onConversationRemoved = removed.add;
       await chat.deleteConversationsForAssistant('owner');
       expect(stopping, containsAll([parent.id, child.id]));
+      expect(removed, containsAll([parent.id, child.id]));
       expect(chat.getConversation(child.id), isNull);
       expect(chat.getConversation(parent.id), isNull);
       expect(chat.subtasksFor(parent.id), isEmpty);

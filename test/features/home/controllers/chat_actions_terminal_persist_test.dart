@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:Cuplivo/core/database/generation_run.dart';
 import 'package:Cuplivo/core/models/chat_message.dart';
+import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/models/message_part.dart';
 import 'package:Cuplivo/core/models/token_usage.dart';
 import 'package:Cuplivo/core/services/api/stream/stream_chunk.dart';
@@ -14,6 +15,7 @@ import 'package:Cuplivo/core/services/mobile_background.dart';
 import 'package:Cuplivo/core/providers/settings_provider.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/app_exit_flush.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
 import 'package:Cuplivo/features/home/controllers/chat_controller.dart';
 import 'package:Cuplivo/features/home/controllers/chat_actions.dart';
 import 'package:Cuplivo/features/home/controllers/generation_controller.dart';
@@ -68,6 +70,17 @@ class _ThrowingFinalizeChatService extends ChatService {
     }
     return null;
   }
+}
+
+class _DraftOwnerChatService extends _ThrowingFinalizeChatService {
+  _DraftOwnerChatService(this.drafts) : super(failCompletion: false);
+  final List<Conversation> drafts;
+
+  @override
+  List<Conversation> getAllCompleteConversations() => const [];
+
+  @override
+  List<Conversation> getAllDraftConversations() => drafts;
 }
 
 ({ChatActions actions, HomeViewModel viewModel}) _actionsFor(
@@ -1069,6 +1082,313 @@ void main() {
         {'speechBuffering'},
       ]);
       await background.setAudioOwner('speechBuffering', false);
+    },
+  );
+
+  testWidgets('stopping a generation cancels its plugin wait', (tester) async {
+    final service = _ThrowingFinalizeChatService(failCompletion: false);
+    final settings = SettingsProvider(createBusinessTestPreferences());
+    final background = MobileBackgroundCoordinator(
+      platform: TargetPlatform.linux,
+    );
+    addTearDown(settings.dispose);
+    addTearDown(background.dispose);
+    addTearDown(
+      () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+    );
+    late ChatActions actions;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<SettingsProvider>.value(
+        value: settings,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) {
+              actions = _actionsFor(
+                context,
+                service,
+                settings,
+                background,
+              ).actions;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    addTearDown(actions.streamController.dispose);
+    final waiting = PluginToolReplies.instance.wait(
+      conversationId: 'conversation-1',
+      callId: 'wait-1',
+      pluginId: 'cpl-othello',
+    );
+    expect(
+      PluginToolReplies.instance.isWaiting('conversation-1', 'wait-1'),
+      isTrue,
+    );
+
+    await actions.cancelStreamingById('conversation-1');
+
+    final result = await waiting;
+    expect(result['error'], 'cancelled');
+    expect(result['reason'], 'the generation was stopped');
+    expect(PluginToolReplies.instance.pendingCount, 0);
+  });
+
+  testWidgets(
+    'stopping every generation cancels a wait left in an inactive conversation',
+    (tester) async {
+      final service = _ThrowingFinalizeChatService(failCompletion: false);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.linux,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: 'inactive-conversation',
+        callId: 'wait-2',
+        pluginId: 'cpl-othello',
+      );
+      expect(
+        PluginToolReplies.instance.isWaiting('inactive-conversation', 'wait-2'),
+        isTrue,
+      );
+
+      await ChatActions.prepareForExit();
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'all generations were stopped');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+    },
+  );
+
+  testWidgets(
+    'a background interrupted call cancels its plugin wait through Stop',
+    (tester) async {
+      const channel = MethodChannel('test.plugin_wait_background');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'sync' || call.method == 'getStatus') {
+          return <String, dynamic>{};
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final service = _ThrowingFinalizeChatService(failCompletion: false);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.iOS,
+        channel: channel,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      await background.start(
+        id: 'task-1',
+        conversationId: 'conversation-1',
+        title: 'Background',
+        cancel: () => actions.cancelStreamingById('conversation-1'),
+      );
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: 'conversation-1',
+        callId: 'wait-3',
+        pluginId: 'cpl-othello',
+      );
+      expect(
+        PluginToolReplies.instance.isWaiting('conversation-1', 'wait-3'),
+        isTrue,
+      );
+
+      final response = Completer<void>();
+      await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('interrupted', {
+            'ids': ['task-1'],
+            'reason': 'continued_processing_interrupted',
+          }),
+        ),
+        (_) => response.complete(),
+      );
+      await response.future;
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the generation was stopped');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+    },
+  );
+
+  testWidgets(
+    'deleting an assistant stops an active draft outside the complete cache',
+    (tester) async {
+      final draft = Conversation(
+        id: 'draft-1',
+        title: 'Draft',
+        assistantId: 'owner',
+      );
+      final service = _DraftOwnerChatService([draft]);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.linux,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      actions.debugTrackActiveMessage(
+        ChatMessage(
+          id: 'draft-reply',
+          role: 'assistant',
+          content: '',
+          conversationId: draft.id,
+          isStreaming: true,
+        ),
+      );
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: draft.id,
+        callId: 'wait-draft-assistant',
+        pluginId: 'cpl-othello',
+      );
+
+      await ChatActions.cancelActiveGenerationsForAssistant('owner');
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the generation was stopped');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+    },
+  );
+
+  testWidgets(
+    'the removal hook cancels a blocked wait and stops the removed generation',
+    (tester) async {
+      final draft = Conversation(
+        id: 'draft-1',
+        title: 'Draft',
+        assistantId: 'owner',
+      );
+      final service = _DraftOwnerChatService([draft]);
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      final background = MobileBackgroundCoordinator(
+        platform: TargetPlatform.linux,
+      );
+      addTearDown(settings.dispose);
+      addTearDown(background.dispose);
+      addTearDown(
+        () => PluginToolReplies.instance.cancelAll(reason: 'test reset'),
+      );
+      late ChatActions actions;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) {
+                actions = _actionsFor(
+                  context,
+                  service,
+                  settings,
+                  background,
+                ).actions;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      addTearDown(actions.streamController.dispose);
+      actions.debugTrackActiveMessage(
+        ChatMessage(
+          id: 'draft-reply',
+          role: 'assistant',
+          content: '',
+          conversationId: draft.id,
+          isStreaming: true,
+        ),
+      );
+      final waiting = PluginToolReplies.instance.wait(
+        conversationId: draft.id,
+        callId: 'wait-removed-hook',
+        pluginId: 'cpl-othello',
+      );
+
+      service.onConversationRemoved!(draft.id);
+
+      final result = await waiting;
+      expect(result['error'], 'cancelled');
+      expect(result['reason'], 'the conversation was deleted');
+      expect(PluginToolReplies.instance.pendingCount, 0);
+      await tester.runAsync(() => pumpEventQueue(times: 50));
+      expect(actions.activeStreamingMessageIds, isNot(contains('draft-reply')));
     },
   );
 }

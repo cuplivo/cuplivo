@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手机上打开插件面板 · B 浮钮 + 让位</title>
+<style>
+  body{margin:0;background:#e9e9ee;font-family:-apple-system,"Segoe UI",system-ui,sans-serif;
+       display:flex;justify-content:center;padding:24px 12px;color:#1c1c1e}
+  .wrap{width:360px}
+  h1{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 8px}
+  .phone{position:relative;background:#0f1115;border-radius:28px;overflow:hidden;
+         box-shadow:0 18px 48px rgba(0,0,0,.25)}
+  .status{height:26px;display:flex;align-items:center;justify-content:space-between;
+          padding:0 18px;font-size:10.5px;color:#8b94a8}
+  /* 浮钮：压在页面之上，页面自己让出 56px 空带 */
+  .float{position:absolute;top:34px;left:8px;width:40px;height:40px;border-radius:50%;
+         background:#232937;color:#dbe2ee;display:flex;align-items:center;justify-content:center;
+         font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .page{padding:12px 12px 24px;color:#dbe2ee}
+  .spacer{height:56px}
+  .tot{display:flex;align-items:baseline;gap:6px;margin-bottom:10px}
+  .tot .k{font-size:12px;color:#8b94a8}
+  .tot .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid #1d2330;color:#a9b2c5}
+  .chip.on{background:rgba(79,140,255,.16);border-color:rgba(79,140,255,.5);color:#cfe0ff}
+  .card{background:#151922;border:1px solid #1d2330;border-radius:10px;padding:11px 12px;margin-bottom:9px}
+  .r1{display:flex;align-items:baseline;gap:8px}
+  .nm{font-size:13.5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pv{font-size:11px;color:#8b94a8}
+  .amt{margin-left:auto;font-size:12.5px;color:#a9b2c5;font-variant-numeric:tabular-nums}
+  .ratio{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:11.5px;color:#a9b2c5}
+  .ratio span{display:inline-flex;align-items:center;gap:5px}
+  .ratio b{font-size:12.5px}
+  .sw{width:7px;height:7px;border-radius:2px;display:inline-block}
+  .hit{color:#34d399}.miss{color:#4f8cff}.out{color:#a78bfa}
+  .season{margin-top:8px;font-size:11px;color:#8b94a8}
+  .sub{margin:2px 0 9px 12px;border-left:1px solid #1d2330;padding-left:10px}
+  .sub .row{display:flex;align-items:center;gap:8px;font-size:12px;color:#a9b2c5;padding:4px 0}
+  .sub .row .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub .row .amt{font-size:11.5px}
+  .note{margin-top:14px;font-size:12.5px;line-height:1.7;color:#3c3c43;background:#fff;
+        border-radius:10px;padding:12px 14px}
+  .note b{color:#1c1c1e}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>B · 只让出 56px，返回仍是浮钮，没有标题栏</h1>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>●●●</span></div>
+    <div class="float">‹</div>
+    <div class="page">
+      <div class="spacer"></div>
+      <div class="tot"><span class="k">今日</span><span class="v">16.2M</span><span class="k">tokens</span></div>
+      <div class="chips"><span class="chip on">按供应商</span><span class="chip">按助手</span></div>
+      <div class="card">
+        <div class="r1"><span class="nm">DeepSeek</span><span class="pv">77%</span><span class="amt">12.4M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:#34d399"></i>命中 <b class="hit">3.24</b></span>
+          <span><i class="sw" style="background:#4f8cff"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:#a78bfa"></i>输出 <b class="out">0.37</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+      <div class="sub">
+        <div class="row"><span class="name">deepseek-v3</span><span class="amt">9.8M</span></div>
+        <div class="row"><span class="name">deepseek-r1</span><span class="amt">2.6M</span></div>
+      </div>
+      <div class="card">
+        <div class="r1"><span class="nm">Moonshot</span><span class="pv">19%</span><span class="amt">3.1M</span></div>
+        <div class="ratio">
+          <span><i class="sw" style="background:#34d399"></i>命中 <b class="hit">1.12</b></span>
+          <span><i class="sw" style="background:#4f8cff"></i>未命中 <b class="miss">1.00</b></span>
+          <span><i class="sw" style="background:#a78bfa"></i>输出 <b class="out">0.20</b></span>
+        </div>
+        <div class="season">峰价 · 2h 14m 后切换</div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <b>为什么是它</b>：改动最小——页面顶部多 56px 空带，返回钮照旧浮在上面；没有新增宿主 chrome，
+    插件作者也不需要知道有条。<br>
+    <b>代价</b>：顶部一条空白里只有一个圆钮，看不出这是哪个插件；同一块屏幕比 A 多留白。
+  </div>
+</div>
+</body>
+</html>

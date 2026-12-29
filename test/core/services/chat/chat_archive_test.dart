@@ -381,6 +381,80 @@ void main() {
   );
 
   test(
+    'deleting an archived chat announces the parent and its children removed',
+    () async {
+      final c = await chat.createConversation(title: 'Announce');
+      final m = await chat.addMessage(
+        conversationId: c.id,
+        role: 'assistant',
+        content: 'delegate',
+      );
+      await chat.createSubtasks(c.id, m.id, [
+        Conversation(
+          id: 'child-${c.id}',
+          title: 'Task',
+          extras: {
+            'subagent': {'parent': c.id, 'message': m.id, 'group': m.id},
+          },
+        ),
+      ]);
+      expect(await chat.archiveConversations([c.id]), 1);
+      final removed = <String>[];
+      chat.onConversationRemoved = removed.add;
+      final archived = chat.getArchivedConversations().singleWhere(
+        (x) => x.id == c.id,
+      );
+      expect(await chat.deleteArchivedConversation(archived), isTrue);
+      expect(removed, unorderedEquals([c.id, 'child-${c.id}']));
+    },
+  );
+
+  test(
+    'expiration purge announces the parent and its children removed',
+    () async {
+      final c = await chat.createConversation(title: 'Expire');
+      final m = await chat.addMessage(
+        conversationId: c.id,
+        role: 'assistant',
+        content: 'delegate',
+      );
+      await chat.createSubtasks(c.id, m.id, [
+        Conversation(
+          id: 'child-${c.id}',
+          title: 'Task',
+          extras: {
+            'subagent': {'parent': c.id, 'message': m.id, 'group': m.id},
+          },
+        ),
+      ]);
+      await chat.chatRepositoryOrNull!.setConversationArchive({c.id}, 1000);
+      await reopen();
+      final removed = <String>[];
+      chat.onConversationRemoved = removed.add;
+      await chat.setArchiveRetentionDays(7);
+      await waitForDeletion(c.id);
+      expect(removed, unorderedEquals([c.id, 'child-${c.id}']));
+      expect(chat.getConversation('child-${c.id}'), isNull);
+      await chat.setArchiveRetentionDays(0);
+    },
+  );
+
+  test(
+    'a stale archive deletion does not announce a removed conversation',
+    () async {
+      final c = await chat.createConversation(title: 'Race');
+      await chat.archiveConversations([c.id]);
+      final saved = chat.getArchivedConversations().single;
+      final removed = <String>[];
+      chat.onConversationRemoved = removed.add;
+      final restore = chat.restoreArchivedConversation(saved);
+      expect(await chat.deleteArchivedConversation(saved), isFalse);
+      expect(await restore, 1);
+      expect(removed, isEmpty);
+    },
+  );
+
+  test(
     'malformed import rolls back the entire selection without hiding chats',
     () async {
       final a = await chat.createConversation(title: 'Good');

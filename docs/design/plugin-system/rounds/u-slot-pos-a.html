@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>页脚新位置 · A</title>
+<style>
+  :root{--bg:#0f1115;--panel:#151920;--card:#171a21;--fg:#e8e8ea;--muted:#8b8f98;--line:#262a33;--accent:#5b8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       display:flex;gap:36px;padding:32px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .win{width:720px;height:420px;background:var(--bg);border-radius:14px;overflow:hidden;display:flex;
+       box-shadow:0 20px 50px rgba(0,0,0,.3);color:var(--fg)}
+  .side{width:250px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+  .side .hd{padding:12px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+  .side .it{padding:9px 14px;font-size:13px;color:#c9cdd6}
+  .side .it.on{background:#1e232c;color:#fff}
+  .side .grow{flex:1}
+  .side .foot{border-top:1px solid var(--line);padding:10px 14px;font-size:12px;line-height:1.5}
+  .side .foot .t{color:var(--fg)}
+  .side .foot .s{color:var(--muted);font-size:11px;margin-top:2px}
+  .main{flex:1;padding:16px;color:var(--muted);font-size:13px}
+  .note{width:340px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div>
+  <h2>A｜贴在侧栏（助手/话题）底部，一行</h2>
+  <div class="win">
+    <div class="side">
+      <div class="hd">助手</div>
+      <div class="it on">默认助手</div>
+      <div class="it">翻译</div>
+      <div class="hd" style="border-top:1px solid var(--line)">话题</div>
+      <div class="it">今天的用量</div>
+      <div class="it">周报草稿</div>
+      <div class="grow"></div>
+      <div class="foot">
+        <div class="t">今日 1.2M tok · 缓存 38%</div>
+        <div class="s">10 分钟前刷新</div>
+      </div>
+    </div>
+    <div class="main">对话区</div>
+  </div>
+</div>
+<div class="note">
+  <b>A</b>：侧栏最底一行小字，掉在助手列表与话题列表之下；点它可以进插件面板。
+  输入框上方保持干净，不再被插件占用。
+</div>
+</body>
+</html>

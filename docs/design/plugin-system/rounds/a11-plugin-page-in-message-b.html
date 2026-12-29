@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11 · 一条消息上的插件页面</title>
+<style>
+  :root{--page:#e9ebf0;--ink:#1b1c1f;--muted:#737884;--line:#e2e4e9;--card:#fff;--soft:#f5f6f9;--primary:#4b6bfb;--warn:#9a6200;--ok:#2f7a4c}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--page);color:var(--ink);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+  h1{font-size:15px;margin:0 0 3px}
+  .lede{margin:0 0 14px;color:#5b616d;font-size:12px;max-width:900px}
+  .frames{display:flex;flex-wrap:wrap;gap:12px}
+  .phone{width:360px;height:540px;border-radius:18px;overflow:hidden;background:var(--card);
+    border:1px solid var(--line);box-shadow:0 8px 20px rgba(22,26,40,.09);display:flex;flex-direction:column;color:var(--ink)}
+  .phone.dark{--card:#151922;--line:#2b3240;--soft:#1b202b;--muted:#9aa3b3;--ink:#dbe2ee;background:#151922;border-color:#2b3240}
+  .status{height:27px;flex:none;display:flex;justify-content:space-between;padding:0 13px;
+    color:var(--muted);font-size:10px;align-items:center}
+  .chat{flex:1;overflow:hidden;padding:10px 12px 0}
+  .day{text-align:center;font-size:10px;color:var(--muted);margin:0 0 12px}
+  .msg{display:flex;gap:8px;margin-bottom:13px}
+  .msg.me{flex-direction:row-reverse}
+  .avatar{width:25px;height:25px;border-radius:50%;flex:none;background:var(--soft);
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);border:1px solid var(--line)}
+  .msg.me .avatar{background:#eef2ff;color:var(--primary);border-color:#dbe3ff}
+  .dark .msg.me .avatar{background:#1c2740;border-color:#31456b}
+  .bubble{max-width:286px;min-width:0}
+  .msg.me .bubble{display:flex;justify-content:flex-end}
+  .txt{font-size:12.5px;line-height:1.55;margin:0 0 6px;color:var(--ink)}
+  .msg.me .txt{background:#edf2ff;border:1px solid #dbe5ff;color:#263b77;border-radius:12px 12px 3px 12px;
+    padding:8px 10px;margin:0}
+  .dark .msg.me .txt{background:#1b2947;border-color:#314a78;color:#d8e5ff}
+  .embed{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--soft)}
+  .embed-head{display:flex;align-items:center;gap:7px;padding:8px 9px;border-bottom:1px solid var(--line)}
+  .embed-head .icon{width:22px;height:22px;border-radius:6px;background:conic-gradient(#e95858,#5b7cff,#34b98b,#e95858);
+    display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;flex:none}
+  .embed-head .name{font-size:12px;font-weight:650}
+  .embed-head .meta{font-size:10px;color:var(--muted);margin-left:2px}
+  .badge{margin-left:auto;font-size:9px;padding:2px 6px;border-radius:99px;background:#e6f5ec;color:var(--ok);border:1px solid #cbe9d6;flex:none}
+  .dark .badge{background:#173426;color:#7fdaa9;border-color:#24533b}
+  .board{width:230px;margin:9px auto 7px;display:grid;grid-template-columns:repeat(8,1fr);border:2px solid #3c4150;
+    border-radius:4px;overflow:hidden;background:#c9a47b}
+  .sq{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center}
+  .sq.light{background:#f0d9b5}.sq.dark{background:#8b5e3c}
+  .piece{width:70%;height:70%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.35);border:1px solid rgba(0,0,0,.22)}
+  .piece.red{background:radial-gradient(circle at 35% 30%,#ff9b8f,#d84141 65%,#a91f2b)}
+  .piece.blue{background:radial-gradient(circle at 35% 30%,#9eb8ff,#3d64d9 65%,#223f9b)}
+  .piece.selected{outline:2px solid #fff36e;outline-offset:1px}
+  .dot{width:20%;height:20%;border-radius:50%;background:rgba(255,255,255,.7)}
+  .embed-foot{display:flex;align-items:center;gap:7px;padding:7px 9px 8px;font-size:10px;color:var(--muted)}
+  .embed-foot .turn{color:var(--primary);font-weight:650}
+  .embed-foot .rest{margin-left:auto}
+  .story{font-size:10.5px;color:var(--muted);margin-top:7px;line-height:1.5}
+  .story b{color:var(--ink)}
+  .caption{font-size:10px;color:var(--muted);margin-top:4px}
+  .released{display:flex;align-items:center;gap:8px;padding:13px 10px;color:var(--muted);font-size:11px;background:
+    repeating-linear-gradient(135deg,transparent,transparent 7px,rgba(120,130,150,.06) 7px,rgba(120,130,150,.06) 14px)}
+  .released .mini{width:25px;height:25px;border:1px dashed var(--line);border-radius:6px;flex:none}
+  .released b{display:block;color:var(--ink);font-size:11px;margin-bottom:1px}
+  .rebuild{padding:12px 10px;background:var(--soft)}
+  .rebuild .bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#d9deea,#eef1f7,#d9deea);
+    background-size:200% 100%;animation:sh 1.2s linear infinite;margin-bottom:6px}
+  .dark .rebuild .bar{background:linear-gradient(90deg,#293344,#354156,#293344);background-size:200% 100%}
+  .rebuild .bar.short{width:58%;margin-bottom:10px}
+  .rebuild .ghost{height:112px;border:1px dashed #c6ccda;border-radius:6px;
+    background:repeating-linear-gradient(90deg,transparent,transparent 20px,rgba(120,130,150,.16) 20px,rgba(120,130,150,.16) 21px),
+    repeating-linear-gradient(0deg,transparent,transparent 20px,rgba(120,130,150,.16) 20px,rgba(120,130,150,.16) 21px)}
+  .dark .rebuild .ghost{border-color:#3a4558}
+  .board.compact{width:126px;margin:5px auto 4px}
+  .embed.compact .embed-head{padding:5px 8px}
+  .embed.compact .badge{display:none}
+  .embed.compact .embed-foot{padding:4px 8px 5px;font-size:9px}
+  .rebuild .note{font-size:10.5px;color:var(--muted);margin-top:7px;display:flex;align-items:center;gap:6px}
+  .spinner{width:9px;height:9px;border:2px solid #c4cada;border-top-color:var(--primary);border-radius:50%;
+    display:inline-block;animation:sp .8s linear infinite}
+  .midlabel{font-size:10px;color:var(--muted);padding:2px 0 7px 33px;display:flex;align-items:center;gap:6px}
+  .midlabel b{color:var(--primary);font-weight:650}
+  .midlabel .r{color:#8b5e3c}
+  .dark .midlabel .r{color:#c99b72}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @keyframes sh{to{background-position:-200% 0}}
+  .spec{margin-top:20px;max-width:900px;background:#fff;border:1px solid #dfe2e9;border-radius:12px;padding:14px 16px}
+  .spec h2{font-size:13px;margin:0 0 8px}
+  .spec h3{font-size:12px;margin:13px 0 5px}
+  .spec p,.spec li{font-size:11.5px;line-height:1.6;color:#454a56;margin:3px 0}
+  .spec ul{padding-left:18px;margin:4px 0}
+  .spec code{background:#f1f3f7;border-radius:3px;padding:0 3px;font-size:10.5px}
+  .spec .warn{color:#8a5100}
+</style>
+</head>
+<body>
+<h1>A11 · 一条消息上的插件页面，由谁决定、依什么活</h1>
+<p class="lede">方案 B（“只补不删”的对照组）：插件动作请求宿主开一条消息并挂页面，页面常驻，和面板一样按池淘汰，不随滚动释放。每一屏用同一条跳棋消息演示：360px，浅色/深色各一张。</p>
+<div class="frames" id="frames"></div>
+
+<div class="spec">
+  <h2>只读核查（先于设计）</h2>
+  <ul>
+    <li><b>kelivo-web 不是内嵌 WebView：</b>markdown 顶层 fence 走 <code>UiWebBlockAdapter</code> → <code>GenUiWebCard</code>，只画卡片；用户点 Open 后才由 <code>UiWebController</code> 在对话框/路由里建 <code>webview_flutter</code> 控制器。它没有宿主桥、store，Windows/Linux 只给源码/导出；插件页则走 <code>PluginRuntimePool</code> + shim + store，是能长期执行代码的页面。</li>
+    <li><b>池子：</b>桌面 6 / 移动 3，key 是 <code>pluginId</code>；只有“面板打开”和“渲染在飞”钉住。满了先淘汰最久未用的未钉住 runtime；若全被钉住则抛 <code>plugin_runtime_limit</code>，不会超限。</li>
+    <li><b>消息附加物：</b>已有先例是消息文本里的 <code>kelivo-ui</code>/<code>kelivo-web</code> fence + <code>gen_ui_surface_state_rows(revision_id, surface_key)</code> 侧表；<code>message_rows.extras_json</code> 虽然有列，但当前消息模型没有读写路径。B 若创建消息，必须补 <code>chat.write</code>，且仍不必改 schema。</li>
+  </ul>
+
+  <h2>稿件里必须写死的事</h2>
+  <h3>1. 持久化边界</h3>
+  <ul>
+    <li>棋局状态（棋盘位置、轮次、走子历史、胜负）写在插件自己的 <code>store</code>，key 为 <code>games/&lt;messageId&gt;.json</code>；但页面本身由插件动作创建，消息 id 由宿主在创建时写回页面节点。</li>
+    <li>页面常驻，滚动不释放；允许丢的是棋子移动动画中间帧、悬停/选中高亮。页面被池淘汰时保留 store，重新打开从 store 恢复。</li>
+    <li>读不到 <code>store</code> 时显示“棋局读不到 · 重试”，不画空棋盘。</li>
+  </ul>
+  <h3>2. 上限行为</h3>
+  <ul>
+    <li>页面和面板一样按池淘汰：桌面 6 / 移动 3，只有“面板打开”或“渲染在飞”钉住；内嵌页面常驻但<b>不因可见而钉住</b>，所以池满时可能淘汰正在看的页面。</li>
+    <li>池满时淘汰最久未使用的<b>未钉住</b>页面；若全部被钉住，拒绝插件的新请求，用户看到“现在无法加载棋盘 · 点一下重试”。</li>
+    <li class="warn">插件创建页面必须往会话里写一条消息，依赖尚不存在的 <code>chat.write</code>；本轮若做 B，还要先补这条能力。</li>
+  </ul>
+  <h3>3. 能不能写回对话</h3>
+  <ul>
+    <li>B 的本体就是写回：插件动作请求宿主追加一条带页面的消息。它需要 <code>chat.write</code>，当前 gate 没有这个 operation。</li>
+    <li>页面结束不额外追加总结；页面本身是那条消息的内容。</li>
+  </ul>
+</div>
+
+<script>
+const scenarios = [
+  {n:'1', title:'一条消息挂棋盘', sub:'页面在消息里面，不是浮层', state:'active', theme:'light', text:'我把跳棋摆好了，红方先走。'},
+  {n:'1', title:'一条消息挂棋盘', sub:'深色', state:'active', theme:'dark', text:'我把跳棋摆好了，红方先走。'},
+  {n:'2', title:'两条消息各挂一页，滚到中间', sub:'两份都在活：页面常驻，不随滚动释放', state:'both', theme:'light', text:'上一局的棋盘在下面。'},
+  {n:'2', title:'两条消息各挂一页，滚到中间', sub:'深色', state:'both', theme:'dark', text:'上一局的棋盘在下面。'},
+  {n:'3', title:'常驻页面，没有重建态', sub:'滚回来仍是同一份 WebView', state:'active', theme:'light', text:'上一手走这里，轮到你了。'},
+  {n:'3', title:'常驻页面，没有重建态', sub:'深色', state:'active', theme:'dark', text:'上一手走这里，轮到你了。'}
+];
+
+function board(selected, compact) {
+  let cells = '';
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const dark = (x + y) % 2 === 1;
+      let p = '';
+      if (dark && y < 3) p = '<i class="piece red' + (x === 3 && y === 2 ? ' selected' : '') + '"></i>';
+      if (dark && y > 4) p = '<i class="piece blue"></i>';
+      if (x === 4 && y === 4) p = '<i class="dot"></i>';
+      cells += '<div class="sq ' + (dark ? 'dark' : 'light') + '">' + p + '</div>';
+    }
+  }
+  return '<div class="board' + (compact ? ' compact' : '') + '">' + cells + '</div>';
+}
+
+function head() {
+  return '<div class="status"><span>9:41</span><span>◒ ▮</span></div>';
+}
+
+function activeEmbed(compact) {
+  return '<div class="embed' + (compact ? ' compact' : '') + '">' +
+    '<div class="embed-head"><span class="icon">棋</span><span class="name">跳棋</span>' +
+    '<span class="meta">本地对局</span><span class="badge">轮到你</span></div>' +
+    board(true, compact) +
+    '<div class="embed-foot"><span>红方 12</span><span>·</span><span>蓝方 12</span>' +
+    '<span class="turn">第 3 回合</span><span class="rest">重开</span></div></div>';
+}
+
+function releasedEmbed() {
+  return '<div class="embed"><div class="released"><span class="mini"></span><span>' +
+    '<b>跳棋 · 已释放</b>上一条消息的页面让出了 WebView；滚回来会从 store 恢复。</span></div></div>';
+}
+
+function rebuildEmbed() {
+  return '<div class="embed rebuild">' +
+    '<div class="bar"></div><div class="bar short"></div>' +
+    '<div class="ghost"></div>' +
+    '<div class="note"><span class="spinner"></span>正在从 store 恢复棋局…</div></div>';
+}
+
+function frame(s) {
+  let body = '';
+  if (s.state === 'both') {
+    body = '<div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">上一局的棋盘在下面。</p>' +
+      activeEmbed(true) + '<div class="story"><b>A · 在活</b> 页面常驻，滚走也不释放。</div></div></div>' +
+      '<div class="midlabel">滚动位置：两条消息之间 <b>A 与 B 都在活</b></div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">这局轮到你。</p>' +
+      activeEmbed(true) + '<div class="story"><b>B · 在活</b> 两条消息各占一个 runtime。</div></div></div>';
+  } else if (s.state === 'middle') {
+    body = '<div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">' + s.text + '</p>' +
+      releasedEmbed() + '<div class="story"><b>A · 已释放</b> 上面的棋盘只剩一条占位。</div></div></div>' +
+      '<div class="midlabel"><span class="r">━━</span> 滚动位置：两条消息之间 <b>B · 在活</b></div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">这局轮到你。</p>' +
+      activeEmbed() + '<div class="story"><b>B · 在活</b> 只有当前页占着 runtime。</div></div></div>';
+  } else if (s.state === 'rebuild') {
+    body = '<div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">' + s.text + '</p>' +
+      rebuildEmbed() + '<div class="story"><b>重建态</b> 先出现占位，store 读完再换成棋盘；没有白屏。</div></div></div>';
+  } else {
+    body = '<div class="day">今天</div>' +
+      '<div class="msg"><div class="avatar">AI</div><div class="bubble"><p class="txt">' + s.text + '</p>' +
+      activeEmbed() + '<div class="story"><b>页面属于这条消息</b> 随消息滚走释放，滚回来重建。</div></div></div>';
+  }
+  return '<div class="phone ' + (s.theme === 'dark' ? 'dark' : '') + '">' + head() +
+    '<div class="chat">' + body + '</div>' +
+    '<div class="caption" style="padding:0 13px 10px">' + s.n + ' · ' + s.title + '｜' + s.sub + '</div></div>';
+}
+
+document.getElementById('frames').innerHTML = scenarios.map(frame).join('');
+</script>
+</body>
+</html>

@@ -151,6 +151,14 @@ class AppDirectories {
   /// Installed skill bodies: `<appData>/skills`.
   static Future<Directory> getSkillsDirectory() => _ensureSubdir('skills');
 
+  /// Installed plugins: `<appData>/plugins`.
+  ///
+  /// Like skills, this is a face the backup archive does not carry — a plugin's
+  /// code and data never appear in a Kelivo-compatible export (bottom line 1).
+  /// Creator drafts are `<plugins>/.drafts`, a dot directory every plugin
+  /// scanner already skips.
+  static Future<Directory> getPluginsDirectory() => _ensureSubdir('plugins');
+
   /// Sandbox environment install root: `<appData>/environment`.
   static Future<Directory> getEnvironmentDirectory() =>
       _ensureSubdir('environment');
@@ -229,6 +237,28 @@ class AppDirectories {
   /// Skill body directory: `<appData>/skills/<id>`.
   static Future<Directory> skillDir(String skillId) {
     return _ensurePath('skills/$skillId');
+  }
+
+  /// One installed plugin's folder: `<appData>/plugins/<id>`.
+  ///
+  /// Created on demand, which is what a *received* plugin needs: its row can
+  /// arrive one session before any of its files, and the file plane can only
+  /// land into a directory that resolves. Empty is not installed — the catalog
+  /// reads `plugin.json` for that — so a folder made here for a row that never
+  /// got its code scans as nothing.
+  ///
+  /// Throws for an id that is not a single safe path segment: the id arrives
+  /// from the wire and from a bin entry, and this is the last place before it
+  /// becomes a filesystem path.
+  static Future<Directory> pluginDir(String pluginId) async {
+    if (!isSafePathSegment(pluginId)) {
+      throw ArgumentError.value(
+        pluginId,
+        'pluginId',
+        'not a single safe path segment',
+      );
+    }
+    return _ensurePath('plugins/$pluginId');
   }
 
   static Future<Directory> _ensureSubdir(String name) => _ensurePath(name);

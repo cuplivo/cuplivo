@@ -150,6 +150,13 @@ import 'workspace_tool_detail.dart';
 import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
+import '../../plugins/creator/plugin_creator_tools.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../plugins/widgets/plugin_install_tool_card.dart';
+import '../../plugins/widgets/plugin_tool_result_entry.dart';
+import '../../plugins/widgets/plugin_selection_action.dart';
+import '../../plugins/widgets/plugin_tool_context.dart';
 
 part 'subagent_step.dart';
 part 'app_control_step.dart';
@@ -646,6 +653,9 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     LocalToolNames.remindersQuery => Lucide.ListTodo,
     LocalToolNames.remindersCreate => Lucide.ListPlus,
     LocalToolNames.remindersComplete => Lucide.CheckCircle,
+    PluginCreatorToolNames.create => Lucide.FilePlus,
+    PluginCreatorToolNames.tryRun => Lucide.Play,
+    PluginCreatorToolNames.install => Lucide.Package,
     _ => null,
   };
 }
@@ -687,6 +697,14 @@ String? _localToolTitleFor(
       l10n.assistantEditLocalToolRemindersCreateTitle,
     LocalToolNames.remindersComplete =>
       l10n.assistantEditLocalToolRemindersCompleteTitle,
+    // One tool, two jobs: a non-empty `from` reopens an installed plugin as a
+    // draft, which is an edit rather than a new plugin.
+    PluginCreatorToolNames.create =>
+      (args['from'] ?? '').toString().trim().isNotEmpty
+          ? l10n.pluginCreatorEdit
+          : l10n.pluginCreatorNew,
+    PluginCreatorToolNames.tryRun => l10n.pluginCreatorTry,
+    PluginCreatorToolNames.install => l10n.pluginCreatorInstall,
     _ => null,
   };
 }
@@ -782,6 +800,16 @@ String _toolTitleFor(
   }
   final localToolTitle = _localToolTitleFor(l10n, name, args);
   if (localToolTitle != null) return UnicodeSanitizer.sanitize(localToolTitle);
+  // A plugin tool's id is `plg__<plugin>__<tool>`: an address. The step shows
+  // the title the plugin declared, or the tool's own name. The subagent
+  // timeline's activity line goes through this same function
+  // (`subagent_step.dart` is a part of this library), so a delegated run names
+  // the tool the way the chat does instead of printing the id.
+  if (name.startsWith(pluginToolPrefix)) {
+    return UnicodeSanitizer.sanitize(
+      pluginToolTitle(context.read<PluginProvider?>(), name),
+    );
+  }
   if (isWorkspaceToolName(name)) {
     return UnicodeSanitizer.sanitize(workspaceStepTitle(l10n, name, args));
   }
@@ -3271,6 +3299,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       markdown: enableAssistantMarkdown,
       child: RepaintBoundary(
         child: AppSelectionArea(
+          pluginActions: _pluginSelectionActions(context),
           session: SelectionSession(
             message: widget.message,
             source: visualContent,
@@ -3924,10 +3953,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               final showSummary = context.select<SettingsProvider, bool>(
                 (s) => s.showToolResultSummary,
               );
+              final showBrowserPageCards = context
+                  .select<SettingsProvider, bool>(
+                    (s) => s.showBrowserPageCards,
+                  );
               final textScale = MediaQuery.textScalerOf(context).scale(1);
               final widgets = <Widget>[
                 ViewportBlockList(
-                  storageId: ('body', showSummary),
+                  storageId: ('body', showSummary, showBrowserPageCards),
                   itemCount: visibleBlocks.length,
                   revealIndex: () {
                     final quote = QuoteInteractionScope.maybeOf(
@@ -3990,12 +4023,6 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                                   .ceil();
                     }
                     final steps = block.thinkingSteps;
-                    if (!steps.any(
-                      (step) =>
-                          step.tool?.toolName == LocalToolNames.appControl,
-                    )) {
-                      return 8 + 36.0 * steps.length;
-                    }
                     final visible = collapseTimelineSteps(
                       groupTimelineSteps(steps, isPendingApproval: isPending),
                       collapseThinkingSteps:
@@ -4010,6 +4037,10 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                     );
                     var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
                     for (final step in visible.visibleSteps) {
+                      if (step.isReasoning) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
                       final tool = step.tool;
                       if (tool != null &&
                           tool.toolName == LocalToolNames.appControl) {
@@ -4024,9 +4055,40 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                               timelineStepContentInset,
                           fontScale: textScale,
                         );
-                      } else {
-                        height += 36;
+                        continue;
                       }
+                      if (step.browserTools != null) {
+                        height +=
+                            timelineStepHeaderExtent(textScale) +
+                            (showBrowserPageCards
+                                ? estimateBrowserGroupBodyHeight(
+                                    lite: step.browserLite,
+                                  )
+                                : 0);
+                        continue;
+                      }
+                      if (tool == null || step.workspaceTools != null) {
+                        height += timelineStepHeaderExtent(textScale);
+                        continue;
+                      }
+                      final summary = toolStepSummaryText(
+                        toolName: tool.toolName,
+                        arguments: tool.arguments,
+                        content: tool.content,
+                        metadata: tool.metadata,
+                        showSummary: showSummary,
+                      );
+                      height += estimateToolStepExtent(
+                        context,
+                        text: summary,
+                        contentWidth:
+                            width -
+                            2 * timelineCardHorizontalPadding -
+                            timelineStepContentInset,
+                        fontScale: textScale,
+                        pendingApproval: isPending(tool),
+                        showSummary: summary.isNotEmpty,
+                      );
                     }
                     return height;
                   },
@@ -5873,11 +5935,35 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         fontScale: textScale,
                       );
                     }
-                    if (!showBrowserPageCards || step.browserTools == null) {
-                      return 36;
+                    if (step.isReasoning) {
+                      return timelineStepHeaderExtent(textScale);
                     }
-                    return 36 +
-                        estimateBrowserGroupBodyHeight(lite: step.browserLite);
+                    if (step.browserTools != null) {
+                      return timelineStepHeaderExtent(textScale) +
+                          (showBrowserPageCards
+                              ? estimateBrowserGroupBodyHeight(
+                                  lite: step.browserLite,
+                                )
+                              : 0);
+                    }
+                    if (tool == null || step.workspaceTools != null) {
+                      return timelineStepHeaderExtent(textScale);
+                    }
+                    final summary = toolStepSummaryText(
+                      toolName: tool.toolName,
+                      arguments: tool.arguments,
+                      content: tool.content,
+                      metadata: tool.metadata,
+                      showSummary: showToolResultSummary,
+                    );
+                    return estimateToolStepExtent(
+                      context,
+                      text: summary,
+                      contentWidth: width - timelineStepContentInset,
+                      fontScale: textScale,
+                      pendingApproval: pendingApprovalIds.contains(tool.id),
+                      showSummary: summary.isNotEmpty,
+                    );
                   },
                   keepAlive: (i) =>
                       visibleSteps[i].tool?.toolName ==
@@ -6082,7 +6168,7 @@ class _TimelineStepShell extends StatelessWidget {
     this.contentVisible = false,
     this.expectContent = false,
     this.stableKey,
-    this.contentBottomPadding = 8,
+    this.contentBottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6196,7 +6282,7 @@ class _TimelineStepBody extends StatelessWidget {
     required this.content,
     this.visible = true,
     this.animate = true,
-    this.bottomPadding = 8,
+    this.bottomPadding = timelineStepBodyBottomInset,
     this.contentHasOwnRail = false,
   });
 
@@ -6211,7 +6297,7 @@ class _TimelineStepBody extends StatelessWidget {
         ? Padding(
             padding: EdgeInsets.only(
               left: contentHasOwnRail ? 0 : timelineStepContentInset,
-              top: contentHasOwnRail ? 0 : 4,
+              top: contentHasOwnRail ? 0 : timelineStepBodyTopInset,
               bottom: bottomPadding,
             ),
             child: content,
@@ -7673,15 +7759,46 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
 
   String _argsSummary(Map<String, dynamic> args) {
     if (args.isEmpty) return '';
+    final name = widget.part.toolName;
+    final pluginProvider = name.startsWith(pluginToolPrefix)
+        ? context.read<PluginProvider?>()
+        : null;
     final entries = args.entries.take(2).map((entry) {
       final value = entry.value?.toString() ?? '';
       final truncated = value.length > 40
           ? '${truncateHeadUtf16Safe(value, 40)}...'
           : value;
-      return '${entry.key}: $truncated';
+      // A plugin may name its arguments (`title: "落子坐标"`); without one the
+      // key is already the label the model saw.
+      final label = pluginProvider == null
+          ? entry.key
+          : pluginParameterLabel(pluginProvider, name, entry.key);
+      return '$label: $truncated';
     });
     final suffix = args.length > 2 ? ' ...' : '';
     return entries.join(', ') + suffix;
+  }
+
+  /// The plugin card the detail sheet carries after the call settles.
+  ///
+  /// The timeline draws the card only while the call is open; the sheet is
+  /// where it stays afterwards, so the page remains one tap away. A plugin
+  /// that declared no card adds nothing to the sheet.
+  Widget? _pluginCardForDetail(BuildContext context) {
+    if (!widget.part.toolName.startsWith(pluginToolPrefix)) return null;
+    final card = context
+        .read<PluginProvider?>()
+        ?.toolForFunction(widget.part.toolName)
+        ?.tool
+        .card;
+    if (card == null) return null;
+    return PluginToolResultEntry(
+      toolName: widget.part.toolName,
+      callId: widget.part.id,
+      conversationId: widget.conversationId,
+      rawResult: widget.part.content,
+      loading: widget.part.loading,
+    );
   }
 
   @override
@@ -7819,6 +7936,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           )
         : weatherResult != null && !weatherResult.isError
         ? WeatherToolSummary(result: weatherResult, textColor: fg.body)
+        : approvalRequest != null &&
+              approvalRequest.toolName == PluginCreatorToolNames.install
+        // The generic card would show "draftId: d-1a2b3c4d"; an install is the
+        // one tool call whose card has to say what the user is granting.
+        ? PluginInstallToolBody(arguments: approvalRequest.arguments)
         : !shouldShowSummary || summaryText.trim().isEmpty
         ? calendarApproval
         : Text(
@@ -7875,10 +7997,24 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
             request: approvalRequest,
             conversationId: widget.conversationId,
           );
+    // A plugin card exists to reach the page a call is waiting on, so it is
+    // drawn only while the call is open. Once the result lands the summary
+    // above takes over, and the same card stays one tap away in the detail
+    // sheet the step opens. A plugin that declared no card draws no row.
+    final bool showPluginCard =
+        widget.part.loading &&
+        widget.part.toolName.startsWith(pluginToolPrefix) &&
+        context
+                .watch<PluginProvider?>()
+                ?.toolForFunction(widget.part.toolName)
+                ?.tool
+                .card !=
+            null;
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
-            approvalActions == null)
+            approvalActions == null &&
+            !showPluginCard)
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7890,6 +8026,14 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
+              if (showPluginCard)
+                PluginToolResultEntry(
+                  toolName: widget.part.toolName,
+                  callId: widget.part.id,
+                  conversationId: widget.conversationId,
+                  rawResult: widget.part.content,
+                  loading: widget.part.loading,
+                ),
             ],
           );
 
@@ -7919,7 +8063,11 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           ? () => setState(() => _askUserExpanded = !askUserExpanded)
           : awaitingWorkspaceApproval
           ? null
-          : () => _showToolDetail(context, widget.part),
+          : () => _showToolDetail(
+              context,
+              widget.part,
+              header: _pluginCardForDetail(context),
+            ),
       extra: extra,
       indicator: _isAskUser
           ? Icon(
@@ -8215,6 +8363,13 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 },
               ),
             ],
+            PluginToolResultEntry(
+              toolName: widget.part.toolName,
+              callId: widget.part.id,
+              conversationId: widget.conversationId,
+              rawResult: widget.part.content,
+              loading: widget.part.loading,
+            ),
             // Show image thumbnails if available
             if (hasImages) ...[
               const SizedBox(height: 10),
@@ -9536,4 +9691,12 @@ mixin _StoredTimelineState<T extends StatefulWidget> on State<T> {
     storeViewState();
     super.dispose();
   }
+}
+
+/// The `selection.actions` contributions for one message's text.
+///
+/// Empty in a build with no plugin provider (a widget test, the playground),
+/// which is what "no plugin wants this selection" looks like.
+List<AppSelectionPluginAction> _pluginSelectionActions(BuildContext context) {
+  return pluginSelectionActions(context);
 }

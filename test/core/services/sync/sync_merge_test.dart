@@ -685,10 +685,10 @@ void main() {
     // caller of the same rule: a row restored here writes the same *content*
     // back with a new clock, so its digest still matches the agreement, and a
     // digest-only delete branch plans `iDelete` for a row the user just
-    // recovered. The window needs the peer to delete the same row before any
-    // session runs — a business checkpoint drops its entry on `peerDeletes`,
-    // unlike the conversation face — which is why it is narrow rather than
-    // unreachable.
+    // recovered. The plan is what this test pins; the checkpoint now keeps its
+    // delete entry on both `iDelete` and `peerDeletes` (it is dropped only when
+    // both manifests lack the key), so the agreement the clock is compared
+    // against survives the session that applied the deletion.
     test('a row written here since the agreement survives its deletion', () {
       SyncManifestEntry row(int clockUs, String digest) => SyncManifestEntry(
         updatedAtUs: clockUs,
@@ -1243,8 +1243,9 @@ void main() {
       // Protocol 12: a session crosses the tailcat tunnel to the one address
       // pairing stored, so there is no LAN listener to dial back and no
       // candidate set to advertise. The hello carries content only — protocol
-      // 13 added `heldNotOffered` beside `localOnly`, and nothing on the
-      // connection layer came back with it.
+      // 13 added `heldNotOffered` beside `localOnly`; 14 is master's session
+      // outputs; 16 moves plugin folders onto the file plane.
+      // Nothing on the connection layer came back with either.
       final hello = SyncHello(
         protocolVersion: kSyncProtocolVersion,
         schemaVersion: 7,
@@ -1259,7 +1260,7 @@ void main() {
 
       final decoded = SyncHello.fromJson(json);
       expect(decoded.protocolVersion, kSyncProtocolVersion);
-      expect(decoded.protocolVersion, 14);
+      expect(decoded.protocolVersion, 16);
       expect(decoded.deviceName, 'laptop');
       expect(decoded.manifest.conversations, isEmpty);
     });

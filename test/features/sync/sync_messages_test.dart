@@ -381,10 +381,214 @@ void main() {
         l10n.lanSyncReportWorkspaceRemoved(2),
         l10n.lanSyncReportWorkspaceConflicts(1),
         l10n.lanSyncReportWorkspaceMissing(4),
-        l10n.lanSyncReportWorkspacesOmitted(1),
+        l10n.lanSyncReportWorkspacesOmitted(
+          1,
+          SyncRootsOmittedReason.several.wire,
+        ),
       ]) {
         expect(warned, contains(part));
       }
+    });
+  });
+
+  group('plugin counts', () {
+    test('a plugin-only session is not "0 sent · 0 received"', () {
+      // Protocol 15 counted plugin folders as blobs; protocol 16 moved them onto
+      // the file plane and this line had no part for them, so a session that
+      // installed or updated a plugin toasted the empty-session text.
+      final moved = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginFiles: 3,
+          pluginBytes: 2048,
+        ),
+      );
+      expect(
+        moved,
+        contains(l10n.lanSyncReportPluginFilesWithSize(3, '2.0 KB')),
+        reason: 'the same shape as the workspace control: how many, how much',
+      );
+      expect(
+        moved,
+        isNot(
+          '${l10n.lanSyncReportSent(0)} · ${l10n.lanSyncReportReceived(0)}',
+        ),
+        reason: 'the toast has to say something happened',
+      );
+
+      final warned = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginFilesRemoved: 2,
+          pluginFilesMerged: 1,
+          pluginFilesReplaced: 1,
+          pluginFilesMissing: 4,
+        ),
+      );
+      for (final part in [
+        l10n.lanSyncReportPluginRemoved(2),
+        l10n.lanSyncReportPluginMerged(1),
+        l10n.lanSyncReportPluginReplaced(1),
+        l10n.lanSyncReportPluginMissing(4),
+      ]) {
+        expect(warned, contains(part));
+      }
+    });
+
+    test(
+      'a plugin folder that syncs nothing names the kind and the reason',
+      () {
+        final text = syncReportMessage(
+          l10n,
+          const SyncSessionReport(
+            success: true,
+            summary: 'ignored',
+            pluginRootsOmitted: 1,
+            pluginRootsOmittedReason: SyncRootsOmittedReason.overCap,
+          ),
+        );
+        expect(
+          text,
+          contains(
+            l10n.lanSyncReportPluginRootsOmitted(
+              1,
+              SyncRootsOmittedReason.overCap.wire,
+            ),
+          ),
+        );
+        expect(
+          text,
+          contains(l10n.lanSyncReportPluginRootsOmitted(1, 'overCap')),
+        );
+        // And the workspace row now says why, too.
+        final workspace = syncReportMessage(
+          l10n,
+          const SyncSessionReport(
+            success: true,
+            summary: 'ignored',
+            workspacesOmitted: 1,
+            workspacesOmittedReason: SyncRootsOmittedReason.tableCap,
+          ),
+        );
+        expect(
+          workspace,
+          contains(
+            l10n.lanSyncReportWorkspacesOmitted(
+              1,
+              SyncRootsOmittedReason.tableCap.wire,
+            ),
+          ),
+        );
+      },
+    );
+
+    test('a removed plugin and an undelivered push reach the toast', () {
+      final removed = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginsRemoved: 1,
+        ),
+      );
+      expect(removed, contains(l10n.lanSyncReportPluginsRemoved(1)));
+
+      final failed = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          pluginPushFailed: 2,
+          sessionPushFailed: 1,
+        ),
+      );
+      expect(
+        failed,
+        contains(l10n.lanSyncReportPushesFailed(3)),
+        reason: 'one sentence for every kind\'s undelivered push',
+      );
+    });
+
+    test('an omitted session-outputs root is named in the toast', () {
+      // The third kind: no switch, so only a cap or an unreadable folder leaves
+      // it out — and no miss counter can say so.
+      final text = syncReportMessage(
+        l10n,
+        const SyncSessionReport(
+          success: true,
+          summary: 'ignored',
+          sessionRootsOmitted: 1,
+          sessionRootsOmittedReason: SyncRootsOmittedReason.unreadable,
+        ),
+      );
+      expect(
+        text,
+        contains(
+          l10n.lanSyncReportSessionRootsOmitted(
+            1,
+            SyncRootsOmittedReason.unreadable.wire,
+          ),
+        ),
+      );
+      expect(
+        text,
+        isNot(
+          '${l10n.lanSyncReportSent(0)} · ${l10n.lanSyncReportReceived(0)}',
+        ),
+      );
+
+      const record = SyncPeerReport(
+        success: true,
+        sessionRootsOmitted: 3,
+        sessionRootsOmittedReason: SyncRootsOmittedReason.overCap,
+      );
+      final persisted = SyncPeerReport.fromJson(record.toJson());
+      expect(persisted.sessionRootsOmitted, 3);
+      expect(
+        persisted.sessionRootsOmittedReason,
+        SyncRootsOmittedReason.overCap,
+      );
+    });
+
+    test('every omission reason renders its own clause', () {
+      final texts = {
+        for (final reason in SyncRootsOmittedReason.values)
+          reason: l10n.lanSyncReportPluginRootsOmitted(1, reason.wire),
+      };
+      expect(texts.values.toSet().length, SyncRootsOmittedReason.values.length);
+      for (final text in texts.values) {
+        expect(text, isNot(contains('{')));
+      }
+      expect(
+        SyncPeerReport.fromJson(
+          const SyncPeerReport(success: true).toJson(),
+        ).pluginRootsOmitted,
+        0,
+      );
+    });
+
+    test('the plugin omission and its reason survive the record', () {
+      const report = SyncPeerReport(
+        success: true,
+        pluginRootsOmitted: 2,
+        pluginRootsOmittedReason: SyncRootsOmittedReason.unreadable,
+        workspacesOmitted: 1,
+        workspacesOmittedReason: SyncRootsOmittedReason.switchedOff,
+      );
+      final persisted = SyncPeerReport.fromJson(report.toJson());
+      expect(persisted.pluginRootsOmitted, 2);
+      expect(
+        persisted.pluginRootsOmittedReason,
+        SyncRootsOmittedReason.unreadable,
+      );
+      expect(
+        persisted.workspacesOmittedReason,
+        SyncRootsOmittedReason.switchedOff,
+      );
     });
   });
 

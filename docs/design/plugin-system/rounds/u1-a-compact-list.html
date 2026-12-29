@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>U1-A｜设置→插件：紧凑列表</title>
+<style>
+  :root{
+    --bg:#f2f2f7; --card:#fff; --fg:#111; --muted:#8a8a8e; --line:#e5e5ea;
+    --accent:#0a84ff; --green:#34c759; --orange:#ff9f0a; --red:#ff3b30;
+    --icon-bg:#eef4ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:44px;align-items:flex-start;padding:40px;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px;letter-spacing:.02em}
+  /* ── phone ── */
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);position:relative}
+  .nav .back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:3px}
+  .nav .title{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600;pointer-events:none}
+  .nav .add{margin-left:auto;color:var(--accent);font-size:17px}
+  .body{flex:1;overflow:auto;padding:12px 0 20px}
+  .label{font-size:12.5px;color:var(--muted);padding:0 20px 6px;text-transform:none}
+  .group{background:var(--card);border-radius:12px;margin:0 16px 22px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .ic{width:29px;height:29px;border-radius:7px;background:var(--icon-bg);display:grid;place-items:center;flex:0 0 auto}
+  .ic svg{width:17px;height:17px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.green{background:#e9f9ee}.ic.green svg{stroke:var(--green)}
+  .ic.orange{background:#fff5e6}.ic.orange svg{stroke:var(--orange)}
+  .main{min-width:0;flex:1}
+  .name{font-size:16px;line-height:1.25}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub.warn{color:var(--orange)}
+  .errline{display:flex;align-items:center;gap:7px;padding:0 14px 9px 55px;margin-top:-4px;
+           font-size:12px;color:var(--muted)}
+  .errline svg{width:13px;height:13px;stroke:var(--orange);fill:none;stroke-width:1.8;
+               stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+  .errline .msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .errline .more{color:var(--accent);flex:0 0 auto}
+  .toggle{width:51px;height:31px;border-radius:16px;background:#e3e3e8;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;
+                 background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.15s}
+  .toggle.on::after{left:22px}
+  .chev{width:8px;height:8px;border-right:1.6px solid #c4c4c8;border-top:1.6px solid #c4c4c8;
+        transform:rotate(45deg);flex:0 0 auto;margin-right:2px}
+  .install{color:var(--accent)}
+  .pill{font-size:11px;padding:2px 7px;border-radius:9px;background:#f0f0f3;color:var(--muted)}
+  /* ── desktop ── */
+  .desktop{width:560px;background:var(--bg);border-radius:14px;overflow:hidden;
+           box-shadow:0 24px 60px rgba(0,0,0,.25);display:flex;height:760px}
+  .side{width:196px;background:#ececf1;border-right:.5px solid var(--line);padding:14px 8px}
+  .side .it{font-size:13.5px;padding:7px 10px;border-radius:7px;color:#3c3c43}
+  .side .it.active{background:#dcdce3;font-weight:600}
+  .pane{flex:1;background:var(--bg);padding:16px 18px}
+  .pane h1{font-size:20px;margin:2px 0 14px}
+  .hint{font-size:12px;color:var(--muted);margin:0 16px 12px;line-height:1.45}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>移动端 · 390px（每个图标是插件自带的 icon.svg）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav">
+      <div class="back"><span style="font-size:20px;line-height:1">‹</span> 设置</div>
+      <div class="title">插件</div>
+      <div class="add">＋</div>
+    </div>
+    <div class="body">
+      <div class="label">已安装</div>
+      <div class="group">
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0 3 3v2H9V6a3 3 0 0 0 3-3Z"/><rect x="4" y="8" width="16" height="14" rx="3"/><path d="M12 12v6"/></svg></div>
+          <div class="main"><div class="name">用量监控</div><div class="sub">独立的用量监控、token 分布比例、峰谷显示</div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="ic green"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+          <div class="main"><div class="name">生词本</div><div class="sub">划词讲解，可存入生词本复习</div></div>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row" style="border-bottom:0;padding-bottom:4px">
+          <div class="ic orange"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+          <div class="main"><div class="name">个人看板</div></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="errline">
+          <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
+          <span class="msg">已停止 · 调用超时</span>
+          <span class="more">详情</span>
+        </div>
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+          <div class="main"><div class="name">阅读模式</div><div class="sub">消息「更多」菜单</div></div>
+          <div class="toggle"></div>
+        </div>
+      </div>
+
+      <div class="label">内置 · 可安装</div>
+      <div class="group">
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 19h2"/></svg></div>
+          <div class="main"><div class="name">小手机</div><div class="sub">AI 的小手机</div></div>
+          <span class="install">安装</span>
+        </div>
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10h.01M16 10h.01M9 15c1 1 2.2 1.5 3 1.5s2-.5 3-1.5"/></svg></div>
+          <div class="main"><div class="name">QQ 机器人</div><div class="sub">把对话接到 QQ，回复可改写</div></div>
+          <span class="install">安装</span>
+        </div>
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="15" r="3"/><path d="M8 12v3h5"/></svg></div>
+          <div class="main"><div class="name">跳棋</div><div class="sub">和 AI 下棋</div></div>
+          <span class="install">安装</span>
+        </div>
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3c4 4 6 8 6 11a6 6 0 0 1-12 0c0-3 2-7 6-11Z"/></svg></div>
+          <div class="main"><div class="name">深渊主题</div><div class="sub">自定义主题示例</div></div>
+          <span class="install">安装</span>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>桌面端 · 设置面板</h2>
+  <div class="desktop">
+    <div class="side">
+      <div class="it">通用</div><div class="it">外观</div><div class="it">模型</div>
+      <div class="it active">插件</div><div class="it">同步</div><div class="it">关于</div>
+    </div>
+    <div class="pane">
+      <h1>插件</h1>
+      <p class="hint">插件画在这里的内容、加进来的工具，都受安装时授权的范围限制。</p>
+      <div class="group" style="margin:0 0 18px">
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0 3 3v2H9V6a3 3 0 0 0 3-3Z"/><rect x="4" y="8" width="16" height="14" rx="3"/><path d="M12 12v6"/></svg></div>
+          <div class="main"><div class="name">用量监控</div><div class="sub">独立的用量监控、token 分布比例、峰谷显示</div></div>
+          <span class="pill">0.1.0</span>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="ic green"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg></div>
+          <div class="main"><div class="name">生词本</div><div class="sub">划词讲解，可存入生词本复习</div></div>
+          <span class="pill">0.1.0</span>
+          <div class="toggle on"></div>
+        </div>
+        <div class="row">
+          <div class="ic orange"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
+          <div class="main"><div class="name">个人看板</div><div class="sub warn">已停止 · 调用超时</div></div>
+          <span class="pill">0.1.0</span>
+          <div class="toggle"></div>
+        </div>
+        <div class="row">
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+          <div class="main"><div class="name">阅读模式</div><div class="sub">消息「更多」菜单</div></div>
+          <span class="pill">0.1.0</span>
+          <div class="toggle"></div>
+        </div>
+      </div>
+      <div class="note"><b>方案 A 的形状</b><br>
+        一屏到底：已安装 + 可安装两个分组，开关就在行上，状态用副行一句话说清（「已停止：一次调用超时」）。<br>
+        装新的走右上角「＋」，也可以点「内置」里的「安装」。<br>
+        没有空态页：一个插件都没有时，这里只显示「可安装」分组。</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

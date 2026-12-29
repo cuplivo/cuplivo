@@ -45,7 +45,8 @@ class DesktopNavRail extends StatelessWidget {
     SidebarEntry.markdownImage => activeTab == DesktopTab.markdownImage,
     SidebarEntry.search ||
     SidebarEntry.history ||
-    SidebarEntry.favorites => false,
+    SidebarEntry.favorites ||
+    SidebarEntry.plugins => false,
   };
 
   @override

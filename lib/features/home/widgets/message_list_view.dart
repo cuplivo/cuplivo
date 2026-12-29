@@ -1270,7 +1270,21 @@ class _MessageListViewState extends State<MessageListView> {
           );
           continue;
         }
-        extent += _estimateCollapsedCard;
+        final summary = toolStepSummaryText(
+          toolName: tool.toolName,
+          arguments: tool.arguments,
+          content: tool.content,
+          metadata: tool.metadata,
+          showSummary: settings.showToolResultSummary,
+        );
+        extent += estimateToolStepExtent(
+          context,
+          text: summary,
+          contentWidth: toolImageMaxWidth,
+          fontScale: fontScale,
+          pendingApproval: approval != null,
+          showSummary: summary.isNotEmpty,
+        );
         extent += estimateToolExtraHeight(
           toolName: tool.toolName,
           arguments: tool.arguments,
@@ -1281,6 +1295,7 @@ class _MessageListViewState extends State<MessageListView> {
           showToolResultSummary: settings.showToolResultSummary,
           hideToolResultImages: settings.hideToolResultImages,
           pendingApproval: approval != null,
+          summaryVisible: summary.isNotEmpty,
           textWidth: textWidth,
           imageMaxWidth: toolImageMaxWidth,
           imageAspects: toolImageAspects,

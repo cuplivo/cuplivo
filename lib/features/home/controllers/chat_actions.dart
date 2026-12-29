@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 import '../../../core/services/subagent/subagent_runtime.dart';
+import '../../plugins/providers/plugin_provider.dart';
+import '../../../core/services/plugins/plugin_tool_replies.dart';
 import '../../../core/services/subagent/delegation.dart';
 import '../../../core/services/api/request_tool_declarations.dart';
 import '../../../core/services/app_control/app_control_service.dart';
@@ -252,6 +254,25 @@ class ChatActions {
     chatService.beforeRemovingSubtask = (id, {messages, group}) => id == null
         ? _stopGenerations()
         : subagents.removing(id, messages: messages, group: group);
+    // A removed conversation takes its plugin pages with it (round A11k): the
+    // pages name a conversation that cannot be opened again, so their WebViews
+    // must not wait for a surface to release them, and a blocked plugin wait
+    // has no conversation left to answer into.
+    chatService.onConversationRemoved = (id) {
+      PluginToolReplies.instance.cancelConversation(
+        id,
+        reason: 'the conversation was deleted',
+      );
+      unawaited(
+        contextProvider.read<PluginProvider?>()?.releaseConversationPages(id),
+      );
+      // A temporary conversation can be discarded by switching, starting a new
+      // chat or forking while its own generation is still running; a removed
+      // conversation cannot receive that result, so stop it as well.
+      if (_hasActiveGeneration(id)) {
+        unawaited(cancelStreamingById(id));
+      }
+    };
   }
 
   static ChatActions? get current => _current;
@@ -330,6 +351,7 @@ class ChatActions {
     if (identical(_current, this)) {
       _current = null;
       chatService.beforeRemovingSubtask = null;
+      chatService.onConversationRemoved = null;
     }
     onMessagesChanged = null;
     onSendPairAppended = null;
@@ -391,7 +413,15 @@ class ChatActions {
       try {
         await cancelActive();
       } finally {
-        await Future.wait(_terminalOperations.values.toList());
+        try {
+          await Future.wait(_terminalOperations.values.toList());
+        } finally {
+          // A wait whose conversation is no longer active still holds a tool
+          // call open; stopping every owned generation has to end it too.
+          PluginToolReplies.instance.cancelAll(
+            reason: 'all generations were stopped',
+          );
+        }
       }
     }
   }
@@ -611,11 +641,18 @@ class ChatActions {
   ) async {
     final actions = _current;
     if (actions == null) return;
-    final conversationIds = actions.chatService
-        .getAllCompleteConversations()
-        .where((c) => c.assistantId == assistantId)
-        .map((c) => c.id)
-        .toList();
+    final conversationIds = {
+      ...actions.chatService
+          .getAllCompleteConversations()
+          .where((c) => c.assistantId == assistantId)
+          .map((c) => c.id),
+      // A draft or temporary conversation is in memory only, but deleting the
+      // assistant deletes it too; its stream still has to stop first.
+      ...actions.chatService
+          .getAllDraftConversations()
+          .where((c) => c.assistantId == assistantId)
+          .map((c) => c.id),
+    };
     for (final id in conversationIds) {
       if (actions._hasActiveGeneration(id)) {
         await actions.cancelStreamingById(id);
@@ -633,11 +670,16 @@ class ChatActions {
   ) async {
     final actions = _current;
     if (actions == null) return;
-    final conversationIds = actions.chatService
-        .getAllCompleteConversations()
-        .where((c) => c.groupChatId == groupChatId)
-        .map((c) => c.id)
-        .toList();
+    final conversationIds = {
+      ...actions.chatService
+          .getAllCompleteConversations()
+          .where((c) => c.groupChatId == groupChatId)
+          .map((c) => c.id),
+      ...actions.chatService
+          .getAllDraftConversations()
+          .where((c) => c.groupChatId == groupChatId)
+          .map((c) => c.id),
+    };
     for (final id in conversationIds) {
       // Marked whether or not a generation is running right now: between two
       // speakers a round holds no stream and no active message, so a guard
@@ -3512,8 +3554,9 @@ class ChatActions {
   }
 
   /// Withdraws what a reply that has ended early was still asking the user:
-  /// tool approvals and questions. Nothing would carry the tool's result
-  /// back, so an approval granted afterwards must not let it run.
+  /// tool approvals, questions, and a plugin wait blocked on its page. Nothing
+  /// would carry the tool's result back, so an approval granted afterwards must
+  /// not let it run.
   ///
   /// Scoped by conversation id: the static deletion entry points
   /// (cancelActiveGenerationFor / cancelActiveGenerationsForAssistant) may
@@ -3522,6 +3565,10 @@ class ChatActions {
   void _withdrawPendingInteractions(String cid) {
     _approvals?.cancelForConversation(cid);
     _questions?.cancelForConversation(cid);
+    PluginToolReplies.instance.cancelConversation(
+      cid,
+      reason: 'the generation was stopped',
+    );
   }
 
   Future<void> _cancelStreamingByIdOnce(

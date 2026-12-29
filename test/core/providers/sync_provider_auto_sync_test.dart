@@ -44,6 +44,11 @@ void main() {
       int preferenceRowsReceived = 0,
       int blobsMoved = 0,
       int skillsUpdated = 0,
+      int workspaceFiles = 0,
+      int workspaceFilesRemoved = 0,
+      int pluginFiles = 0,
+      int pluginFilesRemoved = 0,
+      int pluginFilesMerged = 0,
     }) => SyncSessionReport(
       success: true,
       summary: 'test',
@@ -57,6 +62,11 @@ void main() {
       preferenceRowsReceived: preferenceRowsReceived,
       blobsMoved: blobsMoved,
       skillsUpdated: skillsUpdated,
+      workspaceFiles: workspaceFiles,
+      workspaceFilesRemoved: workspaceFilesRemoved,
+      pluginFiles: pluginFiles,
+      pluginFilesRemoved: pluginFilesRemoved,
+      pluginFilesMerged: pluginFilesMerged,
     );
 
     test('nothing moved is not an arrival', () {
@@ -87,6 +97,22 @@ void main() {
       );
       expect(syncBroughtDataHere(report(blobsMoved: 1)), isTrue);
       expect(syncBroughtDataHere(report(skillsUpdated: 1)), isTrue);
+    });
+
+    test('a plugin folder that moved is an arrival', () {
+      // Protocol 15 counted plugin folders as blobs; protocol 16 moved them onto
+      // the file plane, and this gate stopped seeing them — so a session that
+      // installed a plugin toasted nothing at all.
+      expect(syncBroughtDataHere(report(pluginFiles: 3)), isTrue);
+      expect(syncBroughtDataHere(report(pluginFilesRemoved: 1)), isTrue);
+      // A merge is news too: the ledger the user watches grew on both devices.
+      expect(syncBroughtDataHere(report(pluginFilesMerged: 1)), isTrue);
+    });
+
+    test("plugin files moved by the other device's own push are not here", () {
+      // The one place this gate must stay quiet: a pushed file lands on the
+      // peer, not here, and this device's counters say nothing about it.
+      expect(syncBroughtDataHere(report()), isFalse);
     });
   });
 }

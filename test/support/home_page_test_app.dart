@@ -23,6 +23,7 @@ import 'package:Cuplivo/core/services/media/media_generation_runner.dart';
 import 'package:Cuplivo/core/services/workspace/workspace_runtime.dart';
 import 'package:Cuplivo/features/home/widgets/message_list_view.dart';
 import 'package:Cuplivo/features/media/providers/media_creation_controller.dart';
+import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/search/controllers/conversation_search_controller.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +84,8 @@ Future<SettingsProvider> pumpHomePage(
   required Widget home,
   required Future<void> Function(ChatService chat, String? assistantId) seed,
   bool withCreation = false,
+  PluginProvider? plugins,
+  List<NavigatorObserver> navigatorObservers = const <NavigatorObserver>[],
 }) async {
   late BusinessTestHarness harness;
   late Directory root;
@@ -191,10 +194,13 @@ Future<SettingsProvider> pumpHomePage(
         ChangeNotifierProvider(
           create: (_) => WorldBookProvider(preferences: harness.preferences),
         ),
+        if (plugins != null)
+          ChangeNotifierProvider<PluginProvider>.value(value: plugins),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        navigatorObservers: navigatorObservers,
         home: home,
       ),
     ),

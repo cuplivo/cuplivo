@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A12a2 · 一处提示</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--warn:#9a5b00;--ter:#7a5cf6}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  .fine{font-size:11.5px;color:var(--sec)}
+  pre{margin:0;font:11.5px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:#f6f7f9;border:1px solid var(--line);border-radius:8px;padding:10px 11px;overflow-x:auto}
+  pre b{color:var(--ter);font-weight:600}
+  /* mock: the plugin settings body */
+  .body{background:#f1f2f5;border:1px solid var(--line);border-radius:12px;padding:12px 10px 14px;margin:0 0 8px}
+  .gl{font-size:11px;color:var(--sec);margin:10px 2px 7px}
+  .notice{display:flex;gap:10px;background:#f4f0ff;border:1px solid #e2daff;border-radius:12px;
+    padding:11px 12px;margin:0 0 4px;font-size:12px;line-height:1.55;color:#463a6b}
+  .notice .glyph{flex:none;font-size:14px;line-height:1.3;color:var(--ter)}
+  .notice b{color:var(--ter);font-weight:600}
+  .row{display:flex;align-items:center;gap:11px;background:var(--card);border-radius:14px;padding:11px 12px;margin:0 0 8px}
+  .row:last-child{margin:0}
+  .ico{width:36px;height:36px;border-radius:9px;background:#20242c;color:#e9edf6;
+    display:grid;place-items:center;font-size:15px;flex:none}
+  .tx{flex:1;min-width:0}
+  .nm{font-size:15px;line-height:1.2;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st{font-size:12px;line-height:1.2;color:#78808d;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st .on{color:var(--accent)}
+  .sw{width:36px;height:22px;border-radius:11px;background:var(--accent);position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A12a2 · 方案 A（修订）</p>
+  <h1>插件页顶上，一条</h1>
+  <p class="lede">按你的意思收成一处：设置 → 插件，整个列表上方一条提示，行里不再加词、插件详情页也不再加段落。给模型的提示另走一条路——写进创造模式的注入，不是写进工具描述。</p>
+
+  <h2>设置 → 插件，一条</h2>
+  <div class="body">
+    <div class="notice">
+      <span class="glyph">⚗</span>
+      <span><b>插件是实验性功能。</b>它依赖的宿主接口会随 Cuplivo 版本变化：更新 Cuplivo 后，插件可能需要一并更新才能继续使用。</span>
+    </div>
+    <div class="gl">已安装</div>
+    <div class="row">
+      <div class="ico">◐</div>
+      <div class="tx">
+        <div class="nm">黑白棋</div>
+        <div class="st"><span class="on">运行中</span> · 在棋盘上与模型下一局</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+    <div class="row">
+      <div class="ico">▤</div>
+      <div class="tx">
+        <div class="nm">用量与峰谷</div>
+        <div class="st"><span class="on">运行中</span> · 页脚显示今日 token</div>
+      </div>
+      <div class="sw"></div>
+    </div>
+  </div>
+  <p class="fine">位置在「已安装」分组标签之上、列表之外，滚动时跟着列表走（它是列表的第一项，不是固定的条）。桌面设置面板和手机页共用同一个 <code>PluginListView</code>，所以写一次两处都有。</p>
+
+  <h2>给模型的那段：注入创造模式，不动工具描述</h2>
+  <pre>&lt;prompt&gt; … 默认创作提示词，或用户自己的覆盖 …
+
+<b>&lt;plugin_lifecycle&gt;
+Plugins are experimental: the host interfaces they use change between Cuplivo
+versions, so a plugin can stop working after an update. Say this when you
+install one. If a plugin that used to work fails right after an update, tell
+the user it may need an update for that version before debugging anything else.
+&lt;/plugin_lifecycle&gt;</b></pre>
+  <p class="fine">它拼在 <code>resolvedPluginCreatorPrompt()</code> 的结果后面，而不是写进默认提示词正文——正文是可编辑的（<code>plugin_creator_prompt_v1</code>），用户一覆盖，写进去的这句就没了。只在创造模式那个开关打开时注入，约 60 词。</p>
+
+  <h2>规则（一条）</h2>
+  <div class="card">
+    <p><strong>「实验性」属于这个功能，不属于某个插件。</strong>所以它只出现一次、位置固定：插件页顶上。不由清单声明，插件作者删不掉，用户也关不掉。</p>
+    <p class="fine">三处变一处，是因为分散的标注没有一处是用户一定会读到的——而「插件整页」是唯一必经的一页。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>7 个 ARB 文件加一个键，跑 <code>tool/l10n/translate.py check</code>。没有新状态、没有新偏好键、不动 <code>BusinessKeyRegistry</code>。</li>
+    <li>创造模式每次请求多约 60 词（≈80 token），只在那个开关打开时。</li>
+    <li>不覆盖：已经装在机器上的插件页面里没有任何标注，那页是插件的 HTML，宿主不往里画东西。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">列表入口两处共用：<code>plugin_list_view.dart:12-22,141-150</code>（<code>PluginsPage</code> 与桌面设置面板都挂它）；创造提示注入点：<code>message_builder_service.dart:2347-2360</code>；可编辑覆盖：<code>plugin_creator_prompt.dart:90-98</code>、<code>business_settings_router.dart:427</code>。</p>
+</main>
+</body>
+</html>

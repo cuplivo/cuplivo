@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11c · A2 邀请 id</title>
+<style>
+  :root{
+    --bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--accent-soft:#eef3ff;--ok:#137a4b;--warn:#9a5b00;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}
+  main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 16px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:22px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 6px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin:0 0 4px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .quote{border-left:3px solid var(--accent);padding:2px 0 2px 10px;margin:0 0 8px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .box{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--card)}
+  .box b{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--sec);margin:0 0 4px}
+  .box p{margin:0;font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11c · 方案 A2（修订版）</p>
+  <h1>调用有自己的地址，邀请有自己的编号</h1>
+  <p class="lede">按你的问题查了 <code>dsh-collaborative-clarity</code>：它的 <code>roundId</code> 之所以必须由页面回传，是因为裁决走的是广播 POST，通道本身说不出"这是哪一轮"。Cuplivo 的通道是<strong>一个页面实例一条 runtime</strong>，所以"这是哪次调用"宿主本来就知道；缺的不是地址，是"这一手只能答一次"这件事的凭据。</p>
+
+  <div class="two">
+    <div class="box"><b>地址（已有）</b><p>侧栏实例的 <code>instanceId</code> 就是 <code>callId</code>；页面能被开出来，就已经证明它属于那次调用。</p></div>
+    <div class="box"><b>邀请（新增）</b><p><code>callId + 第几手</code>，随结果一起落盘。它证明"轮到你这一手"，且说过一次就作废。</p></div>
+  </div>
+
+  <h2>页面拿到的与回传的</h2>
+  <pre>// cuplivo.context() 里多了两项（只在页面里，模型看不到）
+{
+  callId: "call_ab12…",          // 地址：宿主用，页面不用回传
+  invitation: "iv_ab12…_2",      // 邀请：第 2 手，答过即失效
+  params: { board: [...], black: 4, white: 1, turn: "white" }
+}
+
+// 用户点 d3 之后
+await cuplivo.submit({
+  invitation: "iv_ab12…_2",
+  result: { board: [...], black: 4, white: 2, turn: "black", userMove: "d3" }
+});
+// → { ok: true, result: { accepted: true, duplicate: false, turn: 3 } }</pre>
+
+  <h2>宿主按这个顺序验，任一条不过就不写</h2>
+  <ol>
+    <li>这次调用还在这台运行的实例上（实例身份，不看 payload）。</li>
+    <li><code>invitation</code> 属于这个 <code>callId</code>（相等校验，<strong>不拿它去找目标</strong>）。</li>
+    <li>它是"当前这一手"，还没被答过；同一编号再答一次 → <code>duplicate:true</code>，不写第二次。</li>
+    <li>会话还在、消息还在、没在流式生成、这条消息是当前选中的版本。</li>
+    <li>才写入那次调用的结果 part，并把轮次 +1（新 board 由插件给，宿主只认编号与状态）。</li>
+    <li>再触发一次后续回复：追加一条助手回复，不删后面的消息。</li>
+  </ol>
+
+  <h2>四种情况，各自什么行为</h2>
+  <table>
+    <tr><th>情况</th><th>这里会发生什么</th></tr>
+    <tr><td>调用已结束</td><td>编号不是当前一手 → 可读拒绝 <code>that turn is already answered</code>，盘面不动。</td></tr>
+    <tr><td>消息被删</td><td>解析不到那一条 → <code>the call is gone</code>，页面显示原因。</td></tr>
+    <tr><td>换了会话</td><td>地址与邀请都随实例走；旧标签页不会把这一手写到别的会话。</td></tr>
+    <tr><td>页面被回收/重启后重开</td><td>编号是落盘的（callId + 轮次），宿主重启也算得出来；答过的那一手仍然是答过的。</td></tr>
+  </table>
+
+  <h2>为什么不是"页面带 callId"</h2>
+  <div class="card">
+    <p>带上 <code>callId</code> 本身不坏，坏在宿主<strong>拿它去查</strong>：查得到就等于页面能指名"把这一手写进任意一条活着的消息"，跨会话那条校验（今天 <code>updateFinishedMessageParts</code> 只按 messageId 定位、不比对会话）就成了唯一防线。等于用一个字符串换掉"谁能写"的边界。</p>
+    <p class="fine">如果一定要在 payload 里出现 callId，也只能做相等校验：<code>payload.callId == 本实例的 callId</code>，永远不当查找键。</p>
+  </div>
+
+  <h2>能力与安装时的那句话</h2>
+  <div class="card">
+    <p><code>chat.submit</code>：可以把棋盘上的这一步，补充回传给发起它的那次工具调用。</p>
+    <p class="quote">「黑白棋」可以把棋盘上的这一步，补充回传给它发起的那次工具调用。</p>
+    <p class="fine">不提"发消息"——它做不到；也不提"任意调用"——编号把它锁在这一手上。</p>
+  </div>
+
+  <h2>代价</h2>
+  <ul>
+    <li>结果 part 要能写（宿主要有这条路径），写完要能触发一次回复；两件都已有现成范式可抄。</li>
+    <li>编号要落盘，宿主每次答完抬一轮——多一个字段，换来"答过一次就答不了第二次"与重试幂等。</li>
+    <li>新能力一条：能力常量、ARB、同意卡文案、创建器提示词四处同步（有测试守着）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">clarity：<code>index.js:356-372</code>（单点结算）、<code>:464-469</code>（round-closed）、<code>:1688-1703</code>（roundId 由宿主铸造）。Cuplivo：<code>plugin_web_bridge.dart:330-357</code>（token 形状已有）、<code>chat_service.dart:4682-4719</code>（流后写 part）、<code>chat_actions.dart:2643-2702</code>（追加一次回复）、<code>plugin_capability_gate.dart:97-271</code>（能力表）。</p>
+</main>
+</body>
+</html>

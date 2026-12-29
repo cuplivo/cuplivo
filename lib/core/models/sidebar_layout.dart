@@ -10,6 +10,7 @@ enum SidebarEntry {
   translate,
   storage,
   markdownImage,
+  plugins,
 }
 
 enum SidebarVisibility { show, more, hidden }
@@ -123,6 +124,7 @@ const defaultMobileSidebarEntries = {
   SidebarEntry.favorites: SidebarVisibility.show,
   SidebarEntry.translate: SidebarVisibility.show,
   SidebarEntry.markdownImage: SidebarVisibility.show,
+  SidebarEntry.plugins: SidebarVisibility.show,
 };
 
 /// Entries that sit beside the search field while they are shown, instead of
@@ -137,6 +139,7 @@ const defaultDesktopSidebarEntries = {
   SidebarEntry.storage: SidebarVisibility.show,
   SidebarEntry.history: SidebarVisibility.show,
   SidebarEntry.favorites: SidebarVisibility.show,
+  SidebarEntry.plugins: SidebarVisibility.show,
 };
 
 Map<SidebarEntry, SidebarVisibility> decodeSidebarEntries(

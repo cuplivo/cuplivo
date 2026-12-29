@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11g · 阻塞式工具调用</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul,ol{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .flow{counter-reset:s;list-style:none;padding:0}
+  .flow li{position:relative;padding-left:24px;margin:0 0 7px}
+  .flow li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:1px;width:17px;height:17px;
+    border-radius:50%;background:var(--soft);color:var(--accent);font-size:10.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11g · 方案 A</p>
+  <h1>工具调用本身就是「等你这步」</h1>
+  <p class="lede">不再往已经结束的结果里补写：模型调用 <code>board</code> 时这次调用<b>挂着</b>，页面打开、你落子，那一手就是这次调用的返回值；模型在同一轮里接着说话。你说的「上下文进展」在这里才是真的：调用没结束，上下文就没往前走。</p>
+
+  <h2>清单里声明的形状</h2>
+  <pre>{
+  "name": "board",
+  "wait": "user",              // 新增：这次调用等用户在页面上作答
+  "parameters": { "line": {...}, "move": {...} }   // move 可以不要了，落子来自页面
+}</pre>
+  <p class="fine"><code>wait</code> 由作者声明，不由模型临时决定——模型没有「挂住一次生成」的权限。</p>
+
+  <h2>一次回合</h2>
+  <ol class="flow">
+    <li>模型调用 <code>plg__cpl_othello__board(line)</code>，宿主看到 <code>wait: "user"</code>。</li>
+    <li>页面在侧栏打开（会话内同一页），棋盘显示当前盘面与「该你了」。</li>
+    <li>工具卡显示「等待你落子」，调用<b>不返回</b>；这次生成停在这里。</li>
+    <li>你点 d3 → 页面把 <code>{move:"d3"}</code> 交回宿主 → 宿主应用规则 → 这次调用以 <code>{board, black, white, turn, userMove:"d3"}</code> 返回。</li>
+    <li>模型在同一轮里看到这个结果并继续：说它的台词、下一手再调用一次（或结束）。</li>
+  </ol>
+
+  <h2>怎么收场（这就是代价所在）</h2>
+  <table>
+    <tr><th>你做了什么</th><th>调用怎么结束</th></tr>
+    <tr><td>落子</td><td>正常返回那一手</td></tr>
+    <tr><td>关掉页面 / 切走会话</td><td><code>{cancelled: true, reason: "the page was closed"}</code>，模型据此说明并停</td></tr>
+    <tr><td>点停止生成</td><td>调用随生成一起取消，结果 part 记「已取消」</td></tr>
+    <tr><td>一直不动</td><td>没有超时：你离开电脑时它不该替你弃权；上面三条是唯一的出口</td></tr>
+  </table>
+
+  <h2>页面侧只有两个动词</h2>
+  <pre>cuplivo.context()                 // 这次调用的上下文，包含当前盘面
+cuplivo.reply({ move: "d3" })     // 完成这次调用（只能一次）
+// 另一个模式用：cuplivo.emit({...})  —— 见方案 B，不完成调用</pre>
+
+  <h2>它顺手解决的问题</h2>
+  <ul>
+    <li><b>抢跑</b>：调用没结束，模型根本拿不到「继续走」的机会。</li>
+    <li><b>写回历史</b>：没有了。结果就是这次调用的正常返回值，消息顺序天然正确。</li>
+    <li><b>每手一个 tab</b>：页面按会话固定，阻塞期间一直开着。</li>
+  </ul>
+
+  <h2>代价</h2>
+  <ul class="no">
+    <li>一次生成会被挂住几分钟：期间这条会话算「生成中」，发新消息需要先取消（要有清楚的提示与一键取消）。</li>
+    <li>页面必须在调用期间就打开；用户如果关掉侧栏，等于放弃这一手（结果是 cancelled，不是错误）。</li>
+    <li>宿主新增两件事：把工具调用挂起并登记（callId → completer），以及把页面的 <code>reply</code> 路由回那次调用。</li>
+    <li>超时不做——需要一条「生成中但无进展」的提示，而不是自动弃权。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">工具执行是同步 await（<code>tool_handler_service.dart</code> 的 <code>plg__</code> 分支）；生成循环在工具返回后追加并继续（<code>tool_loop_runner.dart:417-470</code>）；页面与宿主的既有通道：<code>plugin_web_bridge.dart</code>（<code>cuplivo.toolReply</code> 已经是「页面回答一次调用」的形状，可直接复用）。</p>
+</main>
+</body>
+</html>

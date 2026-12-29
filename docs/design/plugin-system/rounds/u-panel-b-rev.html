@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>插件详情页 / 面板页</title>
+<style>
+  :root{--bg:#f2f2f7;--card:#fff;--fg:#111;--muted:#8a8a8e;--line:#e5e5ea;
+        --accent:#0a84ff;--green:#34c759;--orange:#ff9f0a;--red:#ff3b30;--violet:#6f5bd6}
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d9de;font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+       color:var(--fg);display:flex;gap:40px;padding:36px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-size:13px;font-weight:600;color:#6b6b70;margin:0 0 10px}
+  .phone{width:390px;background:var(--bg);border-radius:44px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+  .screen{background:var(--bg);border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+  .nav{height:52px;display:flex;align-items:center;padding:0 14px;background:rgba(249,249,249,.94);
+       border-bottom:.5px solid var(--line);position:relative}
+  .nav .back{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:3px}
+  .nav .title{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600;pointer-events:none}
+  .nav .right{margin-left:auto;color:var(--accent);font-size:17px}
+  .body{flex:1;overflow:auto;padding:14px 0 24px}
+  .hero{display:flex;gap:14px;align-items:center;padding:2px 20px 14px}
+  .hero .ic{width:56px;height:56px;border-radius:14px;background:#eef4ff;display:grid;place-items:center}
+  .hero .ic svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:1.8}
+  .hero .n{font-size:20px;font-weight:600;line-height:1.2}
+  .hero .s{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .cta{margin:0 16px 18px;background:var(--accent);color:#fff;border-radius:12px;text-align:center;
+       padding:13px;font-size:16px;font-weight:600}
+  .label{font-size:12.5px;color:var(--muted);padding:0 20px 6px}
+  .group{background:var(--card);border-radius:12px;margin:0 16px 18px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .main{flex:1;min-width:0}
+  .row .t{font-size:15px}
+  .row .d{font-size:12px;color:var(--muted);margin-top:2px}
+  .pill{font-size:11px;padding:3px 8px;border-radius:9px;background:#e9f9ee;color:#1e7d3a}
+  .toggle{width:48px;height:28px;border-radius:14px;background:#e3e3e8;position:relative;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;
+                 background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .toggle.on::after{left:22px}
+  .danger .t{color:var(--red)}
+  /* panel */
+  .panel{padding:0 16px}
+  .metric{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+  .metric .k{font-size:12px;color:var(--muted)}
+  .metric .v{font-size:28px;font-weight:600;margin-top:2px}
+  .bar{height:6px;border-radius:3px;background:#ececf1;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;width:62%;background:linear-gradient(90deg,#0a84ff,#34c759)}
+  .kv{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:6px}
+  .card{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:12px}
+  .card .h{padding:11px 14px;font-size:12.5px;color:var(--muted);border-bottom:.5px solid var(--line)}
+  .card .r{display:flex;justify-content:space-between;padding:10px 14px;font-size:13.5px;
+           border-bottom:.5px solid var(--line)}
+  .card .r:last-child{border-bottom:0}
+  .note{max-width:390px;font-size:12.5px;color:#3c3c43;background:#fff;border-radius:10px;padding:12px 14px;line-height:1.65}
+</style>
+</head>
+<body>
+
+<div>
+  <h2>1 · 详情页（管理）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 插件</div>
+      <div class="title">今日用量</div></div>
+    <div class="body">
+      <div class="hero">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 4-6"/></svg></div>
+        <div><div class="n">今日用量</div><div class="s">cpl-token-ratio · 0.1.0 · 运行中</div></div>
+      </div>
+      <div class="cta">打开面板</div>
+
+      <div class="label">它能做什么</div>
+      <div class="group">
+        <div class="row"><div class="main"><div class="t">读取用量</div>
+          <div class="d">只给计数与用量，看不到对话正文</div></div><span class="pill">已授权</span></div>
+        <div class="row"><div class="main"><div class="t">保存自己的数据</div>
+          <div class="d">存在本机，不随备份导出</div></div><span class="pill">已授权</span></div>
+        <div class="row"><div class="main"><div class="t">页脚</div>
+          <div class="d">出现在助手/话题栏底部</div></div><span class="pill">已授权</span></div>
+      </div>
+
+      <div class="label">数据</div>
+      <div class="group">
+        <div class="row"><div class="main"><div class="t">12 个文件 · 48 KB</div></div></div>
+        <div class="row"><div class="main"><div class="t">同步到其它设备</div>
+          <div class="d">关掉后只留在这台设备</div></div><div class="toggle"></div></div>
+      </div>
+
+      <div class="group danger">
+        <div class="row"><div class="main"><div class="t">卸载插件</div></div></div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div>
+  <h2>2 · 面板页（插件自己画）</h2>
+  <div class="phone"><div class="screen">
+    <div class="nav"><div class="back"><span style="font-size:20px;line-height:1">‹</span> 插件</div>
+      <div class="title">今日用量</div>
+      <div class="right">⋯</div></div>
+    <div class="body">
+      <div class="panel">
+        <div class="metric">
+          <div class="k">今日消耗</div>
+          <div class="v">1.2M tok</div>
+          <div class="bar"><i></i></div>
+          <div class="kv"><span>命中 38%</span><span>未命中 47%</span><span>输出 15%</span></div>
+        </div>
+        <div class="card">
+          <div class="h">峰谷（今日）</div>
+          <div class="r"><span>峰时 14:00–16:00</span><span>1.0×</span></div>
+          <div class="r"><span>谷时 03:00–06:00</span><span>0.5×</span></div>
+        </div>
+        <div class="card">
+          <div class="h">最近几次请求</div>
+          <div class="r"><span>14:12 · 128k</span><span>缓存 41%</span></div>
+          <div class="r"><span>14:03 · 96k</span><span>缓存 35%</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</div>
+
+<div class="note">
+  <b>B</b>：两页。详情页负责管理（能力、数据、同步、卸载），面板页只画插件自己的 GenUI。
+  面板页右上角 <b>⋯</b> 里是「管理插件」「刷新」，所以从面板回管理只要一步。
+  <br><br>
+  <b>WebView 型插件</b>（小手机、跳棋）进的是同一种面板页，只是中间换成隔离 WebView，
+  管理区完全在另一页——不存在"滚到底才能看到管理"。
+</div>
+
+</body>
+</html>

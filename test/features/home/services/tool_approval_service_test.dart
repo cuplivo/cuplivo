@@ -184,6 +184,84 @@ void main() {
     expect((await second).approved, isFalse);
   });
 
+  test(
+    'a request without full-access consent is skipped by a blanket grant',
+    () async {
+      final service = ToolApprovalService();
+      addTearDown(service.dispose);
+      final future = service.requestApproval(
+        toolCallId: 'installed-write',
+        toolName: 'edit_file',
+        allowFullAccess: false,
+        arguments: const {},
+        conversationId: 'a',
+        assistantId: 'a1',
+      );
+      expect(
+        service
+            .pendingFor(toolCallId: 'installed-write', conversationId: 'a')!
+            .allowFullAccess,
+        isFalse,
+      );
+
+      service.approveConversationTools(conversationId: 'a', assistantId: 'a1');
+      await expectStillPending(future);
+      expect(
+        service.isPending('installed-write', conversationId: 'a'),
+        isTrue,
+        reason: 'the card is still the only way to answer',
+      );
+
+      service.approve('installed-write', conversationId: 'a');
+      final result = await future;
+      expect(result.approved, isTrue);
+      expect(result.byFullAccess, isFalse);
+    },
+  );
+
+  test(
+    'a duplicate call id conflicts when either request disallows full access',
+    () async {
+      final service = ToolApprovalService();
+      addTearDown(service.dispose);
+      final restricted = service.requestApproval(
+        toolCallId: 'restricted-first',
+        toolName: 'edit_file',
+        allowFullAccess: false,
+        arguments: const {},
+        conversationId: 'a',
+      );
+      final duplicate = await service.requestApproval(
+        toolCallId: 'restricted-first',
+        toolName: 'edit_file',
+        arguments: const {},
+        conversationId: 'a',
+      );
+      expect(duplicate.approved, isFalse);
+      expect(duplicate.denyReason, 'call_id_conflict');
+
+      final ordinary = service.requestApproval(
+        toolCallId: 'restricted-second',
+        toolName: 'shell',
+        arguments: const {},
+        conversationId: 'a',
+      );
+      final conflict = await service.requestApproval(
+        toolCallId: 'restricted-second',
+        toolName: 'shell',
+        allowFullAccess: false,
+        arguments: const {},
+        conversationId: 'a',
+      );
+      expect(conflict.approved, isFalse);
+      expect(conflict.denyReason, 'call_id_conflict');
+
+      service.cancelAll();
+      expect((await restricted).approved, isFalse);
+      expect((await ordinary).approved, isFalse);
+    },
+  );
+
   test('cancelForConversation leaves the other chat waiting', () async {
     final service = ToolApprovalService();
     final futureA = service.requestApproval(

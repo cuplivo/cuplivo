@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11j · 结算与落子</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  /* page mock */
+  .page{background:#0f1115;color:#dbe2ee;border-radius:12px;padding:12px;margin:0 0 10px}
+  .eyebrow{font-size:10px;color:#a9b2c5;margin:0 0 6px}
+  .settle{background:#151922;border:1px solid #1d2330;border-radius:10px;padding:10px 11px;margin:0 0 10px}
+  .settle .who{font-size:16px;font-weight:700;margin:0 0 3px}
+  .settle .sc{font-size:12px;color:#a9b2c5}
+  .settle .hint{font-size:11px;color:#7f8798;margin-top:6px}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;background:#1c3d2c;border:2px solid #264b3a;border-radius:5px;padding:2px;max-width:300px;margin:0 auto}
+  .sq{aspect-ratio:1;background:#2f6b4f;display:flex;align-items:center;justify-content:center}
+  .sq:nth-child(odd){background:#357553}
+  .p{width:74%;height:74%;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .p.b{background:radial-gradient(circle at 35% 30%,#4b5566,#10141d 62%,#05070a)}
+  .p.w{background:radial-gradient(circle at 35% 30%,#fff,#d8dde5 62%,#aab2be)}
+  /* the animation demo: drop + flip, 1.6s loop */
+  .demo{display:flex;gap:18px;align-items:center;margin:8px 0 0}
+  .demo .cell{width:46px;height:46px;background:#2f6b4f;border-radius:4px;display:flex;align-items:center;justify-content:center}
+  .demo .drop{animation:drop 1.6s ease-out infinite}
+  .demo .flip{animation:flip 1.6s ease-in-out infinite}
+  @keyframes drop{0%{transform:translateY(-22px) scale(.6);opacity:0}22%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+  @keyframes flip{0%,28%{transform:rotateY(0)}48%,52%{transform:rotateY(90deg)}72%,100%{transform:rotateY(180deg)}}
+  .demo .cap{font-size:11px;color:#a9b2c5}
+  @media (prefers-reduced-motion: reduce){.demo .drop,.demo .flip{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11j · 方案 A</p>
+  <h1>终局给一张结算，平时让棋子落下来</h1>
+  <p class="lede">现在终局只在脚注里多一句「终局，白胜」，而且你落完最后一手要等模型再走一次才看得到。方案 A：终局时页面顶部换成一张结果卡（谁赢、比分、手数），棋盘留在下面可看；每一步都有落下与翻面的动画，尊重「减少动态效果」。</p>
+
+  <h2>终局时页面长这样</h2>
+  <div class="page">
+    <p class="eyebrow">黑白棋 · 这一局</p>
+    <div class="settle">
+      <p class="who">白方胜</p>
+      <p class="sc">黑 26 · 白 38 · 共 54 手</p>
+      <p class="hint">想再来一局，在对话里说一声就行。</p>
+    </div>
+    <div class="board">
+      <div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div>
+      <div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div>
+      <div class="sq"><i class="p w"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div>
+      <div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p b"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div><div class="sq"><i class="p w"></i></div>
+    </div>
+  </div>
+
+  <h2>落子与翻面</h2>
+  <div class="demo">
+    <div class="cell"><i class="p b drop"></i></div>
+    <span class="cap">落子：从上方 22px 落下并轻微放大到 1.0，约 180 ms</span>
+  </div>
+  <div class="demo">
+    <div class="cell"><i class="p w flip"></i></div>
+    <span class="cap">翻面：绕竖轴 180°，中间 90° 时换色，约 260 ms，逐子错开 40 ms</span>
+  </div>
+  <p class="fine">纯 CSS（transform + transition），不加动画库；`prefers-reduced-motion: reduce` 时全部关掉，只重画。</p>
+
+  <h2>文案（变短）</h2>
+  <table>
+    <tr><th>位置</th><th>写什么</th></tr>
+    <tr><td>状态行</td><td>轮到你 / 轮到模型 / 你无子可落，已跳过 / 终局</td></tr>
+    <tr><td>本步</td><td>h2 白，翻 3 子</td></tr>
+    <tr><td>等待中</td><td>已交回模型，等它接着走</td></tr>
+    <tr><td>失败</td><td>没交回去：已答过 / 已结束 / 不在等待</td></tr>
+  </table>
+  <p class="fine">四句里每句只讲一件事；解释性的长句（「比分是这里画出来的棋子数…」）从页面挪到设计文档，不占棋盘下方。</p>
+
+  <h2>代价</h2>
+  <ul>
+    <li>终局卡要多拿一个「手数」字段（结果里已有 <code>steps</code> 长度，直接用）。</li>
+    <li>动画要处理「重画整张棋盘」与「只动变化的那几格」：整张重画会让动画每次全播一遍，得改成按格子更新。</li>
+    <li>翻转动画要求页面知道「哪几格被翻了」——结果里已有 <code>last.flipped</code> 的计数，但没有格子列表，要加 `flipped: ["d4","e5"]`。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不做「再来一局」按钮：它需要叫醒模型（那是一条新能力，属于下一轮）。卡上只写「说一声就行」。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">页面当前的脚注与状态行：<code>cpl-othello/ui/index.html</code> 的 <code>render()</code>；结果里已有的字段：<code>viewOf</code> 的 <code>last.flipped</code>、<code>over</code>、<code>steps</code>；「按格子更新」是页面重画方式的问题：现在的 <code>drawBoard</code> 每次整块 <code>innerHTML</code>。</p>
+</main>
+</body>
+</html>

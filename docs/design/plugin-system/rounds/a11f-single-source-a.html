@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11f · 棋局的唯一事实源</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+  .yes{color:var(--ok)}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11f · 方案 A</p>
+  <h1>棋局只存在插件数据里，消息里只是快照</h1>
+  <p class="lede">现在的回答：<b>是</b>，工具调用是「立即返回 + 页面回传」，不是 dsh 那种非阻塞作业；也<b>没有</b>借它的模型（它靠 job 与 round 表，这里不需要）。但「同步方不方便」你问得对——今天盘面同时写在 <code>game.json</code> 和那次调用的结果 part 里，两处都同步。</p>
+
+  <h2>今天：两个都会同步的地方</h2>
+  <table>
+    <tr><th>写在哪</th><th>怎么同步</th></tr>
+    <tr><td><code>game.json</code>（插件目录）</td><td>按文件 LWW（插件数据与代码一起走）</td></tr>
+    <tr><td>结果 part（消息里）</td><td>按消息 part 的 <code>updated_at</code> LWW</td></tr>
+  </table>
+  <p class="fine">两边各自合并，就会各自得出不同的「现在」——这正是你担心的那个不方便。</p>
+
+  <h2>改成：一处真值，一处快照</h2>
+  <div class="card">
+    <p><strong><code>game.json</code> 是棋局本身</strong>：所有着法、轮次、<code>pendingUser</code> 都只在它里面推进。</p>
+    <p><strong>结果 part 是那一刻的快照</strong>：给模型和卡片看（盘面、比分、轮到谁、合法点），参与同步但不参与判定。它落后了也不会算错棋。</p>
+    <p><strong>页面与工具都从 store 读</strong>：打开页面、收到推送、模型下一手，都先 <code>store('get')</code>；结果里的盘面只当显示用，页面画完再对一次 store。</p>
+  </div>
+
+  <h2>两台设备打架时</h2>
+  <pre>设备 1：黑走 d3（game.json 更新，结果 part 更新）
+设备 2：离线时也走了白 c4（它自己的 game.json 与 part）
+
+合流后：game.json 按文件 LWW 有一份；结果 part 按 part LWW 也有一份。
+判定只看 game.json → 棋盘是确定的（谁赢由文件时钟决定）；
+消息里那个 part 可能显示另一盘 → 卡片标注「快照，非当前棋局」并给一个「回到当前局」的入口。</pre>
+
+  <h2>代价</h2>
+  <ul>
+    <li>快照会落后：模型可能看着旧盘走一手，被规则拒掉。可接受——拒绝原因里带上当前盘面与合法点即可。</li>
+    <li>卡片上的「快照」标注是新文案，要进 ARB。</li>
+    <li>页面每次都要先读 store 再画（多一次异步读，已经在做）。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不引入 dsh 那套 job/round 表：这里没有「后台作业」，只有一次同步的工具调用加一次用户回传。</li>
+    <li>不把结果 part 当唯一真值——插件的工具处理拿不到「上一条结果」，要做得先加一条宿主注入（见方案 B）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">插件数据同步：<code>docs/design/plugin-system/rounds/decisions.md</code> 的 U-Sync-1/2；结果 part 的 LWW 时钟：<code>sync_family_registry.dart:259-288</code>；页面先读 store：<code>ui/index.html</code> 的 <code>render()</code> 之前那次 <code>cuplivo.store('get','game.json')</code>；工具侧读写：<code>main.js</code> 的 <code>loadGame</code>/<code>cuplivo.store('set')</code>。</p>
+</main>
+</body>
+</html>

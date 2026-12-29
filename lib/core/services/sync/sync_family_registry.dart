@@ -652,6 +652,17 @@ const List<SyncFamily> kSyncFamilies = [
     scope: SyncFamilyScope.business,
     blobColumns: ['payload'],
   ),
+  // A plugin travels as a plain row. Its folder rides the sync file plane as a
+  // root kind (protocol 16), not as a blob, so nothing about the code is part of
+  // this family's digest.
+  SyncFamily(
+    name: 'plugins',
+    table: 'extension_entity_rows',
+    kind: 'plugin',
+    ownership: SyncFamilyOwnership.synced,
+    scope: SyncFamilyScope.business,
+    blobColumns: ['payload'],
+  ),
   SyncFamily(
     name: 'groupChats',
     table: 'extension_entity_rows',

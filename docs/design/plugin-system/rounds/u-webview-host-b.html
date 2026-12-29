@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案 B · 保留覆盖层</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#fff; --ink:#1b2030; --muted:#5b6476; --line:#e2e6ef;
+    --accent:#2f6bff; --accent-soft:#eaf0ff; --ok:#1d7a4d; --ok-soft:#e8f5ee;
+    --warn:#9a5b00; --warn-soft:#fff4e2; --bad:#b42318; --bad-soft:#fdecea;
+    --soft:#f0f3fa; --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 14px 44px; background:var(--bg); color:var(--ink);
+    font:14px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+    letter-spacing:.04em;color:var(--muted);background:var(--soft);
+    border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+  .badge.alt{color:var(--warn);background:var(--warn-soft);border-color:#f0d9b5}
+  h1{font-size:clamp(21px,4.4vw,30px);line-height:1.25;margin:6px 0 8px;letter-spacing:-.01em}
+  .lead{margin:0 0 22px;color:var(--muted);max-width:74ch}
+  h2{font-size:16px;margin:26px 0 10px;letter-spacing:.01em}
+  p{margin:0 0 10px}
+  code{font-family:var(--mono);font-size:.92em;background:var(--soft);border-radius:4px;padding:1px 4px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr} body{padding:20px 12px 36px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .card h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  ul{margin:0;padding-left:18px}
+  li{margin:0 0 6px}
+  li:last-child{margin-bottom:0}
+  .tree{
+    background:#0f1420;color:#d7e0f2;border-radius:12px;padding:14px;overflow:auto;
+    font:12px/1.55 var(--mono);margin:0;white-space:pre;
+  }
+  .tree .hl{color:#8fb4ff;font-weight:700}
+  .tree .dim{color:#7c879e}
+  .tree .bad{color:#ff9f97}
+  .tree .good{color:#8fe0b0}
+  .note{font-size:12.5px;color:var(--muted)}
+  .callout{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;
+    padding:10px 12px;margin:12px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .tag.ok{color:var(--ok);background:var(--ok-soft)}
+  .tag.warn{color:var(--warn);background:var(--warn-soft)}
+  .tag.bad{color:var(--bad);background:var(--bad-soft)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+  .foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .k{color:var(--ink);font-weight:600}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge alt">方案 B · 较小改动</span>
+    <span class="badge">覆盖层保留</span>
+    <span class="badge">z-order 仍靠登记</span>
+  </header>
+
+  <h1>方案 B：保留全 App 覆盖层，把空闲引擎 headless 化并补遮挡</h1>
+  <p class="lead">
+    不动 App 树。只把“隐藏 = 1×1 可见 WebView”改成“空闲 = Headless / keepAlive 拆卸”，
+    再给所有可能盖住页面的 Flutter 浮层加一个“出现时隐藏宿主”的登记表。
+  </p>
+
+  <h2>为什么它不是零成本</h2>
+  <div class="callout warn">
+    <p><span class="tag warn">结构没变</span>
+    <code>PluginWebHost</code> 仍然在 Navigator 之上。原生视图在 iOS/macOS 上仍是系统合成的
+    sibling，“后画的 Flutter”盖不上去；Android/Windows 的遮挡由 Stack 顺序决定，也仍是
+    “页面永远在 App 之上”。</p>
+    <p><span class="tag warn">每次新增浮层都要登记</span>
+    侧栏、搜索建议、对话框、菜单、键盘……任何新 surface 忘记登记，同类 bug 就会复发；
+    这不是一次性修复，而是一张必须长期维护的表。</p>
+  </div>
+
+  <h2>结构</h2>
+  <pre class="tree">MaterialApp.builder
+└─ <span class="bad">PluginWebHost</span>（Stack，保留）
+   ├─ child = App Navigator
+   │  ├─ 聊天页
+   │  ├─ <span class="warn">抽屉 / 搜索 / 对话框</span>
+   │  └─ 插件面板路由（仍然只量一个洞）
+   └─ WebView 覆盖层
+      · 空闲 = <span class="good">Headless / keepAlive 拆卸</span>
+      · 显示 = 面板矩形
+      · <span class="warn">任一浮层出现 → 隐藏宿主</span>
+      <span class="dim">（隐藏/显示由登记表驱动）</span></pre>
+
+  <h2>改什么</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>引擎生命周期</h3>
+      <ul>
+        <li>无面板时不再放 1×1 <code>InAppWebView</code>：runtime 以 <code>HeadlessInAppWebView</code>
+            起步（真实 <code>initialSize</code>），槽位渲染照常。</li>
+        <li>第一次打开面板时转成可见视图；关闭后 <code>keepAlive</code> 拆卸，
+            不再回到 1×1。</li>
+        <li>面板打开前等路由动画结束再量 frame，之后每次转场/拖宽重报；
+            <code>closePanel</code> 清 <code>_panelFrame</code>（现在漏了）。</li>
+        <li><code>prepare()</code> 等 <code>onLoadStop</code>（ready）后再撤 spinner。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>遮挡登记</h3>
+      <ul>
+        <li>加一个全局“遮挡源”计数：抽屉、搜索、对话框、菜单、键盘打开时 +
+            关闭时 −。</li>
+        <li>计数 &gt; 0 时把宿主里的页面 <code>Offstage</code>/隐藏（保留引擎），
+            计数归零再恢复；恢复时用快照盖住重新 attach 的间隙。</li>
+        <li>面板 claim 与 frame 的清理保持现状，但补上所有“忘记 drop”的路径。</li>
+        <li>Android 保持 hybrid；不切纹理——纹理不改变层序。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>它解决什么</h2>
+  <table>
+    <tr><th>问题</th><th>B 能做到什么</th></tr>
+    <tr><td>#1169 手机端缩放异常</td><td>能解决：文档从真实视口排版，不再 1×1 起步。</td></tr>
+    <tr><td>#1170 iOS 进面板卡死</td><td>能缓解：转场后量框、load ready；但 wait 工具 <code>evaluate</code> 无超时仍需单独补。</td></tr>
+    <tr><td>打开闪烁</td><td>能缓解：延迟创建 + 快照封面；覆盖层本身仍可能先闪一帧。</td></tr>
+    <tr><td>浮层被盖</td><td>在“登记齐全”的前提下解决；未登记的 surface 仍会复发。</td></tr>
+  </table>
+
+  <h2>代价与风险</h2>
+  <div class="callout warn">
+    <p><span class="tag warn">架构债保留</span>
+    “洞”模型、<code>panelFrame</code>、全局 static 回调、TickerMode 同步都还在；
+    覆盖层仍然比 App 高一层。</p>
+    <p><span class="tag warn">iOS 原生语义</span>
+    WKWebView 仍是 UIKit sibling；隐藏/显示宿主会触发重新 attach，恢复时可能闪；
+    App 里任何没有走 Flutter 场景的浮层（系统菜单等）无法登记。</p>
+    <p><span class="tag warn">测试</span>
+    现有 host/panel 测试可以保留大半，新增遮挡计数与“打开时隐藏”的回归；
+    但仍难证明“任何浮层都不会被盖”。</p>
+  </div>
+
+  <h2>不解决 / 仍需单独做</h2>
+  <ul>
+    <li>插件页和 App 的层序仍然由覆盖层决定；将来再做“页面内嵌插件”还会撞同一堵墙。</li>
+    <li>同一 runtime 多个宿主、面板与侧栏同时显示等规则仍然靠 claim/frame 手工维护。</li>
+    <li>主题 token 与 textScale 仍由 <code>PluginWebHost</code> 推送（这部分不用动）。</li>
+  </ul>
+
+  <h2>你问的 headless / 纹理，在 B 里是什么答案</h2>
+  <div class="callout">
+    <p><span class="k">“不活跃只留 Headless Engine”：</span>
+    B 会真的这么做——空闲 runtime 没有可见视图，第一次显示才转换；转换后靠 keepAlive
+    拆卸。这能去掉 1×1 视图，但不改变覆盖层的位置。</p>
+    <p><span class="k">“活跃时再启用纹理渲染”：</span>
+    Android 可切（vendored patch 保留文档），Windows 只有纹理，iOS/macOS 没有纹理。
+    它改变的是合成成本与 Flutter 背景采样能力，不是遮挡；B 的遮挡仍要靠登记表。</p>
+  </div>
+
+  <p class="foot">
+    依据：v6.4.0 源码与四份 Explorer 报告。B 的定位是“先止血”；
+    如果目标是“无法避免的 z-index 问题”这一类，A 才是构造性修复。
+  </p>
+</div>
+</body>
+</html>

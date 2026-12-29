@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11k · 页面生命周期的唯一所有者</title>
+<style>
+  :root{--bg:#fbfbfc;--card:#fff;--fg:#15181d;--sec:#5d6672;--line:#e3e6eb;
+    --accent:#2f6bff;--soft:#eef3ff;--warn:#9a5b00;--ok:#137a4b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.65 -apple-system,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:16px 14px 40px}main{max-width:380px;margin:0 auto}
+  .kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 6px}
+  h1{font-size:20px;line-height:1.3;margin:0 0 8px}
+  .lede{margin:0 0 14px;color:var(--sec)}
+  h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sec);margin:20px 0 8px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin:0 0 10px}
+  .card p{margin:0 0 6px}.card p:last-child{margin:0}
+  code{font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f4f7;border-radius:4px;padding:1px 4px}
+  pre{margin:8px 0 0;background:#f7f8fa;border:1px solid var(--line);border-radius:8px;padding:9px 10px;
+    font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;white-space:pre}
+  ul{margin:0;padding-left:20px}li{margin:0 0 5px}li:last-child{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;vertical-align:top;padding:6px 7px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);font-weight:700}
+  td:first-child{white-space:nowrap;color:var(--sec)}
+  .fine{font-size:11.5px;color:var(--sec)}
+  .no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">A11k · 方案 A</p>
+  <h1>让一个地方说了算：谁还看得见这一页</h1>
+  <p class="lede">今天「这一页还要不要活着」由三处各判一次：侧栏控制器（tab 列表）、插件 provider（运行时池）、宿主 widget（挂载）。删会话时控制器删 tab 却没通知池；切到设置页时 widget 卸载了却没通知池。于是 WebView 留在一个没人能关的地方。</p>
+
+  <h2>今天的三处判断</h2>
+  <table>
+    <tr><th>谁</th><th>它知道什么</th><th>它漏了什么</th></tr>
+    <tr><td>侧栏控制器</td><td>哪个会话有哪个 tab</td><td>删会话只删 tab，不告诉池</td></tr>
+    <tr><td>插件 provider / 池</td><td>哪个实例还在池里、空闲多久</td><td>不知道 tab 已经没了</td></tr>
+    <tr><td>宿主 widget</td><td>这一帧有没有在画这一页</td><td>切到设置页时只卸载自己</td></tr>
+  </table>
+
+  <h2>改成一个所有者 + 引用计数</h2>
+  <div class="card">
+    <p><strong>一个入口：</strong><code>releasePage(key, reason)</code>，只有它能让页面消失。它做的事固定三步：解掉这个 key 的「显示」引用 → 若引用归零则取消在等它的调用 → 停运行时。</p>
+    <p><strong>两个引用：</strong><code>display</code>（正在画这一页）与 <code>wait</code>（有一次阻塞调用在等这一页）。引用归零之前运行时不动；归零立刻停。</p>
+    <p><strong>四个事件都走它：</strong>关 tab、收起侧栏、切到侧栏的设置页、删会话（后者对该会话的所有 key 逐个调用）。</p>
+  </div>
+
+  <h2>状态表（照着写测试）</h2>
+  <table>
+    <tr><th>事件</th><th>display</th><th>wait</th><th>结果</th></tr>
+    <tr><td>关 tab</td><td>−1</td><td>取消</td><td>停运行时</td></tr>
+    <tr><td>收起侧栏</td><td>−1</td><td>取消</td><td>停运行时（再展开重建）</td></tr>
+    <tr><td>切到设置页</td><td>−1</td><td>取消</td><td>停运行时</td></tr>
+    <tr><td>删会话</td><td>−1（每个 key）</td><td>取消</td><td>停运行时 + 删 tab</td></tr>
+    <tr><td>阻塞调用登记</td><td>—</td><td>+1</td><td>页面必须存在（无则先开）</td></tr>
+    <tr><td>调用被回答</td><td>—</td><td>−1</td><td>页面继续显示，不销毁</td></tr>
+  </table>
+
+  <h2>要改的地方（微重构，不动产品行为）</h2>
+  <pre>// 现在（散开）
+DesktopSidePanelController.close()      → onPluginPageLeft → unmountInstance
+SidePanelPluginPage.dispose()           → host.closePanel()
+PluginProvider.stopInstance()           ← 只有关 tab 才会调到
+
+// 改后（收口）
+PluginPageOwner.release(key, reason)     ← 四个事件都只调这一句
+  ├─ pins.remove(display)
+  ├─ if (pins.isEmpty) { cancelWait(key); client.stopInstance(key); }
+  └─ if (collapsed or settings shown) host.unmountInstance(key)
+
+// 一个不变量，写成断言：
+// 每个 runtime 的 key 都至少有一条 pin，或者它已经不在池里。
+// （孤儿就是「池里有、pin 没有」——正是你看到的残留）</pre>
+
+  <h2>代价</h2>
+  <ul>
+    <li>要新加一个很小的类（约百行）与它的测试；三处原有调用改成转调。</li>
+    <li>「切到设置页就销毁」意味着切回来要重建（页面从 game.json + context 恢复，本来就如此）。</li>
+    <li>需要一条「孤儿扫描」的调试断言（池里每个 key 都有 pin），否则下次又会在别处漏。</li>
+  </ul>
+
+  <h2>不做</h2>
+  <ul>
+    <li>不做「池永不销毁」那种懒释放：WebView 是进程级资源，看不见的页就该走。</li>
+    <li>不把运行时生命周期交给插件自己（第三方代码不该决定宿主何时回收）。</li>
+  </ul>
+
+  <h2>证据</h2>
+  <p class="fine">三处判断的现状：<code>desktop_side_panel_controller.dart</code> 的 <code>close()</code> 与 <code>onPluginPageLeft</code>、<code>plugin_web_client.dart</code> 的 <code>stopInstance</code> 与空闲回收、<code>side_panel_plugin_page.dart</code> 的 <code>dispose</code>；删会话路径今天没有插件分支（<code>chat_service.dart</code> 的 <code>deleteConversation</code>）。</p>
+</main>
+</body>
+</html>

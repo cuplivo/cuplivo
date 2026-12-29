@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../shared/markdown/tool_result_images.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../utils/mcp_structured_image.dart';
+import '../../../utils/unicode_sanitizer.dart';
 import '../../home/services/ask_user_interaction_service.dart';
 import '../../home/services/local_tools_service.dart';
 import 'screen_time_tool_ui.dart';
@@ -173,9 +174,93 @@ const double kEstimateWorkspaceEnvNotice = 42.0;
 /// Gap plus the Deny / Allow row under a step waiting for approval.
 const double kEstimateApprovalActions = 42.0;
 
+/// Vertical insets a step body puts around its content.
+const double timelineStepBodyTopInset = 4;
+const double timelineStepBodyBottomInset = 8;
+
+/// Height of one timeline step's header row: the icon column and the 13px label
+/// with its vertical padding. The app-control estimator uses it too, so the
+/// header is modelled once.
+double timelineStepHeaderExtent(double fontScale) =>
+    16.0 + math.max(18.0, 19.0 * fontScale);
+
+/// The result summary a generic tool step draws, or '' when it draws none.
+///
+/// The step's own text: sanitized result text, else the call's query/url/text
+/// argument, hidden by the display setting and for a lone view-image thumbnail,
+/// whose shape it would only restate. The nested step lists and the message-level
+/// extent both form the decision here, so none of them can disagree.
+String toolStepSummaryText({
+  required String toolName,
+  required Map<String, dynamic> arguments,
+  required String? content,
+  Map<String, dynamic>? metadata,
+  required bool showSummary,
+}) {
+  if (!showSummary) return '';
+  final (cleanText, imagePaths) = parseToolResultImages(
+    content,
+    metadata: metadata,
+  );
+  if (toolName == ViewImageTool.name && imagePaths.isNotEmpty) return '';
+  final text = cleanText.trim().isNotEmpty
+      ? cleanText
+      : (arguments['query'] ?? arguments['url'] ?? arguments['text'] ?? '')
+            .toString();
+  return UnicodeSanitizer.sanitize(text.trim());
+}
+
+/// Height of one generic timeline step: its header plus the result summary it
+/// draws under it.
+///
+/// The summary is laid out as the step really draws it — 12px / 1.4, capped at
+/// four lines (two while an approval is pending) — instead of counted by a
+/// character heuristic, and the body insets around it are included. Both the
+/// nested step extent and the message-level extent build on this, so a step
+/// measures the same whether it is laid out now or estimated on re-entry.
+double estimateToolStepExtent(
+  BuildContext context, {
+  required String text,
+  required double contentWidth,
+  required double fontScale,
+  required bool pendingApproval,
+  required bool showSummary,
+}) {
+  final header = timelineStepHeaderExtent(fontScale);
+  final summary = showSummary ? text.trim() : '';
+  if (summary.isEmpty) return header;
+  final painter = TextPainter(
+    text: TextSpan(
+      text: summary,
+      style: TextStyle(
+        fontSize: 12,
+        height: 1.4,
+        fontFamily: pendingApproval ? 'monospace' : null,
+      ),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: TextScaler.linear(fontScale),
+    maxLines: pendingApproval ? 2 : 4,
+    ellipsis: '…',
+  );
+  try {
+    painter.layout(maxWidth: math.max(1.0, contentWidth));
+    return header +
+        timelineStepBodyTopInset +
+        timelineStepBodyBottomInset +
+        painter.height;
+  } finally {
+    painter.dispose();
+  }
+}
+
 /// Extra height under a collapsed tool header. Not gated on the normal
 /// four-line summary flag — ask-user, TTS, Screen Time, images, pending
 /// approval, and workspace tool bodies each have their own structure.
+///
+/// The result summary itself is not counted here: [estimateToolStepExtent]
+/// lays it out, and [summaryVisible] tells this function whether one sits above
+/// the images so the gap before them is included.
 double estimateToolExtraHeight({
   required String toolName,
   required Map<String, dynamic> arguments,
@@ -184,6 +269,7 @@ double estimateToolExtraHeight({
   required bool showToolResultSummary,
   required bool hideToolResultImages,
   required bool pendingApproval,
+  required bool summaryVisible,
   bool loading = false,
   bool inputStreaming = false,
   required double textWidth,
@@ -253,9 +339,7 @@ double estimateToolExtraHeight({
             inputStreaming: inputStreaming,
           );
   }
-  final summaryFontSize = 12.0 * fontScale;
-  final summaryLineHeight = summaryFontSize * 1.4;
-  var hasSummary = false;
+  var hasSummary = summaryVisible;
 
   if (pendingApproval && !isWorkspace) {
     extra += kEstimateApprovalActions;
@@ -267,23 +351,6 @@ double estimateToolExtraHeight({
       wrappedLineCount: wrappedLineCount,
     );
     hasSummary = showToolResultSummary;
-  } else if (showToolResultSummary &&
-      !isWorkspace &&
-      !(toolName == ViewImageTool.name && imagePaths.isNotEmpty)) {
-    final summary = cleanText.trim();
-    if (summary.isNotEmpty) {
-      final charWidth = summaryFontSize * 0.55;
-      final charsPerLine = (textWidth / charWidth).clamp(8.0, 80.0);
-      final lines = wrappedLineCount(
-        summary,
-        charsPerLine: charsPerLine,
-        codeCharsPerLine: null,
-        codeLineRatio: 1.0,
-        collapsedCodeLines: null,
-      ).clamp(0.0, 4.0);
-      extra += lines * summaryLineHeight;
-      hasSummary = lines > 0;
-    }
   }
 
   if (!hideToolResultImages && imagePaths.isNotEmpty) {

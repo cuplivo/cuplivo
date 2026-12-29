@@ -34,6 +34,7 @@ class WorkspacePaths {
     required String workspaceHostRoot,
     required String sessionHostDir,
     required String skillsHostDir,
+    String? pluginsHostDir,
     List<Mount> externalMounts = const [],
     this.loadExternalMounts,
   }) : _externalMounts = List.unmodifiable(externalMounts),
@@ -41,24 +42,38 @@ class WorkspacePaths {
        workspaceHostRoot = _canonHost(workspaceHostRoot),
        sessionHostDir = _canonHost(sessionHostDir),
        skillsHostDir = _canonHost(skillsHostDir),
+       pluginsHostDir = pluginsHostDir == null
+           ? null
+           : _canonHost(pluginsHostDir),
        tmpHostRoot = _canonHost(p.join(sessionHostDir, 'tmp'));
 
   WorkspacePaths.native({
     required String workspaceHostRoot,
     required String sessionHostDir,
     required String skillsHostDir,
+    String? pluginsHostDir,
   }) : _externalMounts = const [],
        loadExternalMounts = null,
        sandboxed = false,
        workspaceHostRoot = _canonHost(workspaceHostRoot),
        sessionHostDir = _canonHost(sessionHostDir),
        skillsHostDir = _canonHost(skillsHostDir),
+       pluginsHostDir = pluginsHostDir == null
+           ? null
+           : _canonHost(pluginsHostDir),
        tmpHostRoot = _canonHost(p.join(sessionHostDir, 'tmp'));
 
   final bool sandboxed;
   final String workspaceHostRoot;
   final String sessionHostDir;
   final String skillsHostDir;
+
+  /// `<appData>/plugins`, present only when the creator kit is on.
+  ///
+  /// This zone is for the file tools, not the shell: [mounts] deliberately
+  /// leaves it out, so a sandboxed `shell` cannot edit installed plugin code
+  /// past the write approval in `WorkspaceFileAccess`.
+  final String? pluginsHostDir;
   final String tmpHostRoot;
   List<Mount> _externalMounts;
   final Future<List<Mount>> Function()? loadExternalMounts;
@@ -77,6 +92,7 @@ class WorkspacePaths {
   static const String guestWorkspace = '/workspace';
   static const String guestChat = '/chat';
   static const String guestSkills = '/skills';
+  static const String guestPlugins = '/plugins';
   static const String guestTmp = '/tmp';
 
   String get modelRoot => sandboxed ? guestWorkspace : workspaceHostRoot;
@@ -85,8 +101,17 @@ class WorkspacePaths {
 
   String get modelSkillsDir => sandboxed ? guestSkills : skillsHostDir;
 
+  /// `/plugins` when the creator kit supplied a root, otherwise null.
+  String? get modelPluginsDir {
+    final plugins = pluginsHostDir;
+    if (plugins == null) return null;
+    return sandboxed ? guestPlugins : plugins;
+  }
+
   List<Mount> get mounts {
     if (!sandboxed) return const <Mount>[];
+    // No plugins mount: the file tools resolve the zone directly, while a
+    // sandboxed shell must not be handed the installed-code tree.
     return [
       Mount(host: workspaceHostRoot, guest: guestWorkspace),
       Mount(host: sessionHostDir, guest: guestChat),
@@ -101,6 +126,7 @@ class WorkspacePaths {
       case WorkspaceZone.workspace:
       case WorkspaceZone.chat:
       case WorkspaceZone.skills:
+      case WorkspaceZone.plugins:
       case WorkspaceZone.tmp:
       case WorkspaceZone.external:
         return true;
@@ -142,6 +168,13 @@ class WorkspacePaths {
     final skillsRel = relativeToHostRoot(skillsHostDir, hostPath);
     if (skillsRel != null) {
       return _guestJoin(guestSkills, skillsRel);
+    }
+    final plugins = pluginsHostDir;
+    final pluginsRel = plugins == null
+        ? null
+        : relativeToHostRoot(plugins, hostPath);
+    if (pluginsRel != null) {
+      return _guestJoin(guestPlugins, pluginsRel);
     }
     for (final mount in _externalMounts) {
       final rel = relativeToHostRoot(mount.host, hostPath);
@@ -240,6 +273,8 @@ class WorkspacePaths {
         return _hostInside(sessionHostDir, hostPath);
       case WorkspaceZone.skills:
         return _hostInside(skillsHostDir, hostPath);
+      case WorkspaceZone.plugins:
+        return pluginsHostDir != null && _hostInside(pluginsHostDir!, hostPath);
       case WorkspaceZone.tmp:
         return _hostInside(tmpHostRoot, hostPath);
       case WorkspaceZone.external:
@@ -259,6 +294,17 @@ class WorkspacePaths {
           hostPath: _joinHost(mount.host, rel),
           modelPath: normalized,
           zone: WorkspaceZone.external,
+        );
+      }
+    }
+    final plugins = pluginsHostDir;
+    if (plugins != null) {
+      final pluginRel = _guestRelative(normalized, guestPlugins);
+      if (pluginRel != null) {
+        return ResolvedPath(
+          hostPath: _joinHost(plugins, pluginRel),
+          modelPath: normalized,
+          zone: WorkspaceZone.plugins,
         );
       }
     }
@@ -303,6 +349,10 @@ class WorkspacePaths {
     if (_hostInside(tmpHostRoot, hostPath)) return WorkspaceZone.tmp;
     if (_externalMounts.any((mount) => _hostInside(mount.host, hostPath))) {
       return WorkspaceZone.external;
+    }
+    final plugins = pluginsHostDir;
+    if (plugins != null && _hostInside(plugins, hostPath)) {
+      return WorkspaceZone.plugins;
     }
     if (_hostInside(workspaceHostRoot, hostPath)) {
       return WorkspaceZone.workspace;

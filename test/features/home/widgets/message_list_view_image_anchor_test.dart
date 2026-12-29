@@ -409,14 +409,23 @@ void main() {
           ),
         ),
       );
-      for (var i = 0; i < 5; i++) {
+      // The chain's virtualized extents settle one ancestor per frame, so give
+      // the initial layout longer than the old five-frame budget before the
+      // jump is measured.
+      for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       controller.jumpTo(
         controller.offset + markdownGlyphCenter(tester, _anchorText).dy - 300,
       );
-      for (var i = 0; i < 5; i++) {
+      // Extent corrections propagate one virtualized ancestor per frame, and a
+      // tool chain's estimate now differs by more than a fixed frame count was
+      // tuned for; let the anchored scroll settle instead of guessing frames.
+      for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(milliseconds: 16));
+        if ((markdownGlyphCenter(tester, _anchorText).dy - 300).abs() < .5) {
+          break;
+        }
       }
       expect(markdownGlyphCenter(tester, _anchorText).dy, closeTo(300, .5));
       expect(

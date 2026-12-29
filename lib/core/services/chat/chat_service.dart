@@ -73,6 +73,7 @@ import '../../../utils/app_directories.dart';
 import '../mcp/mcp_image_snapshot.dart';
 import '../storage/storage_attachment_usage.dart';
 import '../storage/attachment_file_lock.dart';
+import '../plugins/plugin_events.dart';
 import '../workspace/workspace_session_sync.dart'
     show deleteSessionAttachmentCopies;
 
@@ -768,6 +769,7 @@ class ChatService extends ChangeNotifier {
           (conversation) => MapEntry(conversation.id, conversation),
         ),
       );
+    _announcedRemovedConversationIds.removeAll(_conversationsCache.keys);
     _invalidateSubtaskIndex();
     _resetContextPreviewCaches(notify: true);
     _bumpConversationListRevision();
@@ -1418,6 +1420,32 @@ class ChatService extends ChangeNotifier {
 
   Future<void> Function(String? id, {Set<String>? messages, String? group})?
   beforeRemovingSubtask;
+
+  /// Called once for a conversation that has actually been removed, and again
+  /// for each of its removed subtasks, with their ids.
+  ///
+  /// The plugin layer owns WebViews that were showing a conversation's pages;
+  /// nothing of it can be shown again, so it releases them here (round A11k).
+  /// Persisted deletes (normal, recycle bin, archive purge, batch deletes) and
+  /// the child rows removed with a parent message all pass
+  /// [_forgetDeletedConversation]'s cache-forget choke point; draft/temporary
+  /// deletes announce from [_deleteDraftConversation] and a reload announces
+  /// conversations the refreshed cache confirms are gone. [_announceRemoved]
+  /// deduplicates those paths, so a listener sees each removal once.
+  void Function(String conversationId)? onConversationRemoved;
+
+  /// Ids already announced in the current removal epoch. A conversation that
+  /// reappears in the cache leaves the set, so a later removal is announced
+  /// again.
+  final Set<String> _announcedRemovedConversationIds = <String>{};
+
+  /// Tells [onConversationRemoved] about [conversationId] at most once until
+  /// the conversation is seen present again.
+  void _announceRemoved(String conversationId) {
+    if (!_announcedRemovedConversationIds.add(conversationId)) return;
+    onConversationRemoved?.call(conversationId);
+  }
+
   Map<String, List<String>>? _subagentsByParent;
   int _subtaskRevision = 0;
   int get subtaskRevision => _subtaskRevision;
@@ -1510,6 +1538,10 @@ class ChatService extends ChangeNotifier {
         .toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
+
+  /// Conversations that exist only in memory: drafts and temporary chats.
+  List<Conversation> getAllDraftConversations() =>
+      List<Conversation>.unmodifiable(_draftConversations.values);
 
   List<Conversation> getPinnedConversations() {
     return getAllConversations().where((c) => c.isPinned).toList();
@@ -2603,6 +2635,7 @@ class ChatService extends ChangeNotifier {
     if (_currentConversationId == id) {
       _currentConversationId = null;
     }
+    _announceRemoved(id);
     _scheduleDueAssetMaintenance();
   }
 
@@ -2662,6 +2695,7 @@ class ChatService extends ChangeNotifier {
       _discardTemporaryConversation(id, alreadyStopping: true);
       await stopped;
       await _repo.composerDrafts.delete(id);
+      _announceRemoved(id);
       return true;
     }
 
@@ -2677,6 +2711,7 @@ class ChatService extends ChangeNotifier {
     if (_currentConversationId == id) {
       _currentConversationId = null;
     }
+    _announceRemoved(id);
     return true;
   }
 
@@ -2692,7 +2727,7 @@ class ChatService extends ChangeNotifier {
 
     await beforeRemovingSubtask?.call(id);
     final children =
-        archive?.childIds ?? subtasksFor(id).map((child) => child.id);
+        archive?.childIds ?? [for (final child in subtasksFor(id)) child.id];
     await _repo.deleteConversation(
       id,
       archive: archive,
@@ -2707,6 +2742,10 @@ class ChatService extends ChangeNotifier {
     return true;
   }
 
+  /// The cache-forget/removal choke point: every deleted conversation id —
+  /// persisted parent and its subtasks, a delegated child removed with its
+  /// message, a regenerated-away subtask — is forgotten here and announced to
+  /// the plugin layer (round A11k) once.
   void _forgetDeletedConversation(String id) {
     _invalidateSubtaskIndex();
     _conversationsCache.remove(id);
@@ -2737,6 +2776,7 @@ class ChatService extends ChangeNotifier {
         }),
       );
     }
+    _announceRemoved(id);
   }
 
   Future<void> deleteConversationsForAssistant(
@@ -3623,7 +3663,10 @@ class ChatService extends ChangeNotifier {
   /// [touchedConversations] names what the external writer changed, so the open
   /// window knows to rebuild itself instead of leaving the user on the content
   /// that was there before the write: each one moves its
-  /// [externalWriteRevision] as well as its context revision.
+  /// [externalWriteRevision] as well as its context revision. A conversation
+  /// the refreshed cache confirms is gone (for example a sync peer's deletion)
+  /// is announced to the plugin layer only after that reload, never from the
+  /// bare row write.
   Future<void> reloadAfterExternalChange({
     Set<String>? touchedConversations,
   }) async {
@@ -3634,9 +3677,13 @@ class ChatService extends ChangeNotifier {
         _bumpContextRevision(conversationId);
       }
     }
+    final before = _conversationsCache.keys.toSet();
     _clearPersistedMessageCache();
     await _backfillAssetReferencesForCurrentRoot();
     await _loadConversationsCache();
+    for (final id in before.difference(_conversationsCache.keys.toSet())) {
+      _announceRemoved(id);
+    }
     _bumpConversationListRevision();
     notifyListeners();
   }
@@ -3816,6 +3863,11 @@ class ChatService extends ChangeNotifier {
   }
 
   Future<void> _resetAfterOverwriteRestore() async {
+    final replacedConversationIds = {
+      ..._conversationsCache.keys,
+      ..._draftConversations.keys,
+      ..._temporaryConversationIds,
+    };
     for (final id in _temporaryConversationIds) {
       _rememberDiscardedTemporaryConversation(id);
     }
@@ -3831,6 +3883,11 @@ class ChatService extends ChangeNotifier {
     _messageCounts.clear();
     _messageOrderIds.clear();
     _currentConversationId = null;
+    // The old data is gone even if the restored cache later reuses one of
+    // these ids: its pages/tabs belong to the replaced data and must release.
+    for (final id in replacedConversationIds) {
+      _announceRemoved(id);
+    }
     await _backfillAssetReferencesForCurrentRoot();
     await _loadConversationsCache();
     await _contextCompression?.restore();
@@ -3901,6 +3958,9 @@ class ChatService extends ChangeNotifier {
     }
 
     _bumpContextRevision(conversationId);
+    // No plugin event here: this path is restore/fork/subagent rows, not a
+    // finished generation. Emitting from it counted restored rows and missed
+    // real replies.
     notifyListeners();
   }
 
@@ -5084,6 +5144,39 @@ class ChatService extends ChangeNotifier {
     errorCode: errorCode,
   );
 
+  /// Message ids already handed to the plugin layer, so a retried finalisation
+  /// cannot double-count one reply.
+  final Set<String> _pluginUsageEmitted = <String>{};
+
+  void _emitPluginUsage(ChatMessage message) {
+    if (message.role != 'assistant') return;
+    if (!_pluginUsageEmitted.add(message.id)) return;
+    if (_pluginUsageEmitted.length > 512) _pluginUsageEmitted.clear();
+    PluginEvents.instance.emitMessage(
+      message,
+      conversation: _conversationsCache[message.conversationId],
+      userText: _pluginUserTextFor(message),
+    );
+  }
+
+  /// The user message this reply belongs to, when it is already in the cache.
+  ///
+  /// Content-tier events only travel with `chat.read`; a cache miss omits the
+  /// text rather than guessing, so the basic tier stays truthful.
+  String? _pluginUserTextFor(ChatMessage message) {
+    final messages = getMessages(message.conversationId);
+    if (messages.isEmpty) return null;
+    var index = messages.indexWhere((entry) => entry.id == message.id);
+    if (index < 0) index = messages.length;
+    for (var i = index - 1; i >= 0; i--) {
+      final candidate = messages[i];
+      if (candidate.role == 'user' && candidate.content.trim().isNotEmpty) {
+        return candidate.content;
+      }
+    }
+    return null;
+  }
+
   Future<GenerationRun?> finalizeGenerationRunSilent({
     required ChatMessage message,
     required List<Map<String, dynamic>> toolEvents,
@@ -5094,6 +5187,10 @@ class ChatService extends ChangeNotifier {
     int? checkpointSeq,
     String? errorCode,
   }) async {
+    // A terminal state is the one moment the usage of this reply is final.
+    // Plugins that asked for usage events learn about it here; nothing else in
+    // ChatService knows the plugin layer exists.
+    _emitPluginUsage(message);
     if (!_initialized) {
       message.hydrateGenerationState(terminalState);
       return null;
@@ -6465,6 +6562,11 @@ class ChatService extends ChangeNotifier {
           _rememberDiscardedTemporaryConversation(id);
         }
         final clearedConversationIds = _conversationsCache.keys.toSet();
+        final removedConversationIds = {
+          ...clearedConversationIds,
+          ..._draftConversations.keys,
+          ..._temporaryConversationIds,
+        };
         _messagesCache.clear();
         _invalidateSubtaskIndex();
         _conversationsCache.clear();
@@ -6480,6 +6582,9 @@ class ChatService extends ChangeNotifier {
         _messageOrderIds.clear();
         _firstGroupIndicesCache.clear();
         _currentConversationId = null;
+        for (final id in removedConversationIds) {
+          _announceRemoved(id);
+        }
         for (final id in {
           ..._contextRevisionNotifiers.keys,
           ..._compressionHistoryRevisionNotifiers.keys,

@@ -273,6 +273,12 @@ flutter test test/perf/timeline_scroll_bench.dart
 - **Replay a pre-rewrite branch with `git rebase --onto <new-base> <old-base> <branch>`.** Every
   release rewrites the line, so the old base is not an ancestor of the new one and a bare
   `git rebase origin/master` reopens every conflict in the files the two sides disagree about.
+- **An upstream raw SQL write to a column the fork bookkeeps must move the fork's clock too.**
+  Kelivo v1.3.11's `setConversationArchive` writes `conversation_rows.extras_json` with
+  `json_set`/`json_remove` and bumps no `sync.clock`; archive state then never travels and a peer's
+  row silently overwrites it. On every replay, grep upstream's new raw SQL for the fork's bookkeeping
+  columns (`extras_json`, `sync.clock`), apply the clock write in the same transaction, and pin a
+  sync round trip for the behavior.
 - **A rename is a pair, and the second half is where it breaks.** Renaming one side of a
   producer/consumer pair leaves a build that compiles and then cannot find its input: the Inno `AppId`
   has no brand token for a sweep to catch, the AppImage hook had its test renamed but not the script

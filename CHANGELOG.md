@@ -1,5 +1,42 @@
 # Changelog
 
+## [6.6.0] - 2026-12-29
+
+> ⚠️ Upgrading from v5? You still need to **pair again**.
+> ⚠️ Sync protocol 17: every device on v6.x must be **upgraded together** to this build before sync can continue; no re-pairing is needed.
+> ⚠️ **Plugins are experimental**: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.
+
+### Changed
+
+- **Re-based on Kelivo v1.3.11**: everything the upstream line has shipped since v1.3.10 (by @Chevey339)
+  - **Conversation archiving**: archive and restore conversations, with an optional automatic cleanup period
+  - **Provider quota and balance**: shown in the model picker, with an in-chat alert when quota runs out
+  - **Per-model routing and API key groups**: set an API protocol per model and group API keys with different prices or available models
+  - **Time-of-use pricing**: apply different rate multipliers by request time
+  - Translate individual thinking steps on demand
+  - Open code blocks and tables in a full-screen reader on mobile
+  - Fractional chat scale; separate code font size and terminal font settings
+  - Optionally show conversation token totals in usage details
+  - Regenerate speech for a single reply
+  - Edit and delete calendar events on mobile
+  - Continue chats and tool runs in the background on iOS
+  - Reference videos in Creation, plus Kling and MiniMax H3 video relay protocols
+  - Per-assistant defaults for in-chat image generation; Nano Banana 3 layer splitting
+  - Assistants can choose which subagents are available; subtasks report progress and can continue after hitting the round limit
+  - Multiple world book keywords at once, separated by commas
+  - Gemini Helium thinking levels and mixed tools
+  - Opt-in Astra audio input for third-party Responses endpoints
+  - Custom JSON in custom reasoning when thinking is off
+  - App Control scheduled tasks can target specific conversations and delivery options
+  - Sentence capitalization in natural language input fields
+  - Performance and fixes: better prompt-cache hits and reliability for Responses, Grok, Claude subscription and Command Code requests, and blocking mixed-up arguments in parallel tool calls plus incomplete or repeated client tool calls; fix the iOS launch crash, Windows WebView click/pen-input/notification/share issues, iOS/macOS notification permission requests and the Linux desktop icon; retry and resume TTS and fix Doubao 2.0 cloned voices; fix model-name display, API key selection and one-tap copy, per-subagent token usage and timing, and Kimi search placeholders; fix Gemini image counts, duplicate submissions on HTTP 524, the Creation clock format, streaming auto-scroll and upright LaTeX text; fix workspace image viewing, text-file saving on iOS, leftover session cleanup, unresponsive HTTP response pages in the built-in browser, the Volcengine Ark Agent Plan base URL, ordinary retries counted as tool rounds in usage stats, and lingering tab-bar tooltips on desktop; deleting selected files and images in Storage no longer waits for usage details to load
+- **Sync protocol 17**: every device must be **upgraded together** to this build before sync can continue
+- Deleting an archived conversation manually or through automatic cleanup sends it to the recycle bin first
+
+### Fixed
+
+- Plugin sync: plugin folders now use the same file plane as workspace files and session outputs; uninstalling a plugin propagates to the peer and does not come back, and the previously declared plugin data merge semantics are now implemented
+
 ## [6.5.0] - 2026-12-21
 
 > ⚠️ Upgrading from v5? You need to **pair again**.

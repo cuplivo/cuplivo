@@ -13,7 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 /// serve is listed under "Never use", because a model that is told it works
 /// writes it, the user installs it, and nothing happens.
 ///
-/// Budget, measured on the text below: 4 891 characters / 649 words ≈ 1 220
+/// Budget, measured on the text below: 4 968 characters / 663 words ≈ 1 240
 /// tokens. That is an order of magnitude below the GenUI skill, and deliberate:
 /// the protocol header, the expression grammar and the full component table are
 /// not needed to write one footer line, and pasting them would tax every
@@ -41,7 +41,8 @@ What works (no more):
   "composer.footer" (below it). When a conversation is open a session slot calls
   render(slot, {conversationId, conversationTitle}); with none open it omits both.
   cuplivo.ui.invalidate(slot) marks a declared slot dirty (same plugin+slot at most
-  once per 2s); cuplivo.ui.open_panel() opens your page.
+  once per 2s); cuplivo.ui.open_panel() opens your page where the host offers an
+  opener (else it is refused with a readable error).
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
   llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,

@@ -82,7 +82,7 @@ class PluginWebClient implements PluginRenderer {
   final int? limit;
   final Future<String?> Function(String pluginId, String prompt, String? role)?
   complete;
-  final void Function(String pluginId)? openPanel;
+  final bool Function(String pluginId)? openPanel;
 
   /// The app's UI language, handed to every page (see `clock`). A function so a
   /// language switch reaches a page without restarting its document.

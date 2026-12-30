@@ -23,6 +23,10 @@ and late answers are dropped by epoch. A same-conversation revision, timer or
 generated-event refresh keeps the controller and its local input state (R2c
 carry). The runtime key stays the default one; no WebView is rebuilt per
 conversation. The three slots share the plugin's default runtime.
+`composer.header`/`composer.footer` live in the `inputBarKey` measurement subtree
+and hide with the composer in message selection; `sidebar.footer` lives in
+`SideDrawer`'s own footer column (not `inputBarHeight`), hides on mobile
+selection and stays on desktop selection as before.
 
 **Event order.** The host writes the plugin ledger, queues the generated event
 for every live page, and bumps `generatedRevision` / notifies slots only after
@@ -30,6 +34,8 @@ all those pages' batch `evaluate` calls settle (success or failure). No live
 runtime means no new runtime, no replay and no bump. This fixes the duplicate
 count in `cpl-token-ratio`: its ledger summary already includes the round before
 the event is delivered, so the footer now renders after the event handler ran.
+If a plugin's ledger append fails, that plugin is not offered the event (the
+failure is logged), so a delivered event always means its summary holds the round.
 
 **Author API.** `cuplivo.ui.invalidate(slot)` uses the existing `ui` channel
 and the `footer` capability. The slot must be in `manifest.contributes.slots`
@@ -37,13 +43,15 @@ and the `footer` capability. The slot must be in `manifest.contributes.slots`
 a throttled call resolves `false` (still `ok: true`). It marks dirty only and
 the host redraws that plugin's contribution on the next frame — no document
 reload, no WebView rebuild, no cross-conversation carry. `cuplivo.ui.open_panel()`
-is exposed beside it; the shim version is 5.
+is exposed beside it and only succeeds where the surface has a real opener;
+otherwise it answers a readable `ok:false` error instead of a fake success. The
+shim version is 5.
 
 **Capability.** Contributing to any of the three slots requires `footer`
-(which already requires `storage`). The consent card and the `footer` label now
-say the plugin can appear in those slots and see the current conversation's id
-and title. No `chat.read` widening and no eighteenth capability: the set stays
-at 17.
+(which already requires `storage`). The consent card, the `plugin_install`
+approval card and the plugin detail page all show the footer disclosure: the
+plugin can appear in those slots and see the current conversation's id and
+title. No `chat.read` widening and no eighteenth capability: the set stays at 17.
 
 **Not in this round.** No `conversation.changed` event; no message count, usage
 or message body in inputs; no runtime per conversation; no schema or sync

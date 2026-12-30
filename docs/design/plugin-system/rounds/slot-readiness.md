@@ -10,7 +10,7 @@
 
 | 槽位 | 挂载点 | 现状 | 缺口 | 代价 |
 | --- | --- | --- | --- | --- |
-| `sidebar.footer` / `composer.header` / `composer.footer` | 侧栏底部（`SideDrawer` 的 `PluginFooterSlot`）；输入框上/下（`ChatInputSection` / `ChatInputBar`，同在 `inputBarKey` 测量子树） | **已挂**（#1187 方案 A） | 无 | — |
+| `sidebar.footer` / `composer.header` / `composer.footer` | 侧栏底部（`SideDrawer` 自己的底部列，不计入 `inputBarHeight`）；输入框上/下（`ChatInputSection` / `ChatInputBar`，同在 `inputBarKey` 测量子树） | **已挂**（#1187 方案 A） | 无 | — |
 | `panel.page` | `plugin_web_host.dart:203`/`:353`、`plugins_settings_pane.dart:49`、`plugin_provider.dart:169` | **已挂**（桌面收进设置面板、移动铺满） | 移动端顶部没有标题栏（见审计第 1 条） | 小 |
 | `selection.actions` | `chat_message_widget.dart:3097` → `app_selection_area.dart:797` → `selection_quick_toolbar.dart:78`；数据 `plugin_provider.dart:264` | **已挂，但只有一处** | 全仓 20 个选择区构造点只有 1 个传了插件动作；粒度是「一个插件一项」 | 小 |
 | `composer.actions` | 无；锚点是 `chat_input_bar.dart:3375`/`:3389`，`_OverflowAction` 形状 `:5514`，渲染点 `:5220` | 无 | 列表末尾加一条，宽度与溢出由 `LayoutBuilder` 自动吸收 | 小 |

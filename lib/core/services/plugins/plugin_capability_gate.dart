@@ -112,8 +112,10 @@ class PluginCapabilityGate {
   complete;
 
   /// Opens the plugin's own page, for an action that produced something worth
-  /// looking at. Null in a surface with nowhere to push a page.
-  final void Function()? openPanel;
+  /// looking at. Null in a surface with nowhere to push a page; an opener that
+  /// returns false means this plugin has no page the surface can show. The
+  /// result is not a fake success: the page gets a readable refusal instead.
+  final bool Function()? openPanel;
 
   /// Marks one declared slot of this plugin dirty; the host redraws it on the
   /// next frame without reloading the page. Null when the surface has no slot
@@ -197,10 +199,15 @@ class PluginCapabilityGate {
         if (open == null) {
           return <String, Object?>{
             'ok': false,
-            'error': 'no panel on this surface',
+            'error': 'no panel opener on this surface',
           };
         }
-        open();
+        if (!open()) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'this surface has no page opener for the plugin',
+          };
+        }
         return <String, Object?>{'ok': true, 'result': true};
       }
       if (action == 'invalidate') {

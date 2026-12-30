@@ -205,8 +205,10 @@ class PluginProvider extends ChangeNotifier {
 
   /// What "open this plugin's page" means on the surface that is asking.
   /// A selection action sets it for the duration of one tap, because a page
-  /// push needs a context and the provider has none.
-  void Function(String pluginId)? openPanel;
+  /// push needs a context and the provider has none. Returns false when the
+  /// surface can no longer open a page (for example its context has gone), so
+  /// the author gets a readable refusal rather than a success that did nothing.
+  bool Function(String pluginId)? openPanel;
 
   /// Closes an open panel/workspace for [pluginId], when the surface that owns
   /// it can. [reloadCode] calls this before replacing the document, so the user
@@ -550,15 +552,21 @@ class PluginProvider extends ChangeNotifier {
     final deliveries = <Future<bool>>[];
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
+      var appended = false;
       try {
         await ledger.append(labelled);
         await _pruneOnce(pluginId, ledger, event.at);
+        appended = true;
       } catch (failure) {
         // A plugin that cannot take the record must not break the others.
         debugPrint('plugin $pluginId: usage append failed: $failure');
       }
+      // An event for a ledger that did not get this round would be a lie: the
+      // plugin would see it (and its own state) while its durable summary
+      // stays behind, then a later render would drop a round it never stored.
+      // The ledger is the truth, so this plugin simply does not get the event.
       final client = _client;
-      if (client != null) {
+      if (client != null && appended) {
         deliveries.add(
           client.deliverGenerated(
             pluginId,
@@ -1238,7 +1246,11 @@ class PluginProvider extends ChangeNotifier {
           prompt: prompt,
         );
       },
-      openPanel: (pluginId) => openPanel?.call(pluginId),
+      openPanel: (pluginId) {
+        final open = openPanel;
+        if (open == null) return false;
+        return open(pluginId);
+      },
       // A plugin's own `cuplivo.log` reaches the console only if somebody
       // passes this; without it the sink was null and pages logged into a
       // hole exactly when they were failing.

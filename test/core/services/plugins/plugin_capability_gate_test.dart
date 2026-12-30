@@ -439,12 +439,46 @@ void main() {
       ]),
       store: PluginDataStore(root: root.path),
       log: (_) {},
-      openPanel: () => opened++,
+      openPanel: () {
+        opened++;
+        return true;
+      },
     );
     expect(await gate.call('ui', {'action': 'open_panel'}), {
       'ok': true,
       'result': true,
     });
     expect(opened, 1);
+  });
+
+  test('ui.open_panel refuses instead of reporting a fake success', () async {
+    PluginCapabilityGate gate({bool Function()? openPanel}) =>
+        PluginCapabilityGate(
+          pluginId: 'dev.test.gate',
+          manifest: manifestWith(const [
+            PluginCapabilities.footer,
+            PluginCapabilities.storage,
+          ]),
+          store: PluginDataStore(root: root.path),
+          log: (_) {},
+          openPanel: openPanel,
+        );
+
+    final none = await gate().call('ui', {'action': 'open_panel'});
+    expect(none['ok'], isFalse);
+    expect(none['error'], contains('no panel opener'));
+
+    // A production closure exists but the provider has no opener right now:
+    // an opener returning false must not be sold to the page as success.
+    var asked = 0;
+    final declined = await gate(
+      openPanel: () {
+        asked++;
+        return false;
+      },
+    ).call('ui', {'action': 'open_panel'});
+    expect(declined['ok'], isFalse);
+    expect(declined['error'], contains('no page opener'));
+    expect(asked, 1);
   });
 }

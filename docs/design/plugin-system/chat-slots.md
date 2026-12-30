@@ -11,10 +11,19 @@
 | `composer.header` | 输入框上方 | `ChatInputSection` 的 `Column`，`ChatInputBar` 之前 |
 | `composer.footer` | 输入框下方 | `ChatInputBar` 的 `SafeArea` 内 `Column` 末尾 |
 
-三个位置都在 `inputBarKey` 的测量子树里（`composer.*`），因此随输入栏一起计入高度，
-选择模式自然隐藏，底部安全区由 `ChatInputBar` 处理。同一个插件在多个位置声明时，
-每个位置是独立的 surface，但共用 `PluginRuntimeKey.plugin(id)` 的 **default** runtime：
-宿主不按会话、也不按槽位重建 WebView。
+测量与多选行为按位置不同：
+
+- `composer.header` / `composer.footer` 在 `inputBarKey` 的测量子树里，随输入栏一起计入
+  `inputBarHeight`，消息底部留白、导航按钮与编辑遮罩自动联动；底部安全区由
+  `ChatInputBar` 的 `SafeArea` 处理。消息多选时输入栏整块被选择操作条替换，这两个槽位
+  随之隐藏。
+- `sidebar.footer` 在 `SideDrawer` 自己的底部列里（桌面列末尾 / 移动布局 footer），**不在**
+  `inputBarKey` 里，也不计入 `inputBarHeight`；底部安全区由 `SideDrawer` 的 `SafeArea`
+  处理。多选时保持现状：移动端底部由选择操作条替换（隐藏 footer），桌面端 footer 仍留在
+  主侧栏底部（与选择操作条/用户条并存）。
+
+同一个插件在多个位置声明时，每个位置是独立的 surface，但共用
+`PluginRuntimeKey.plugin(id)` 的 **default** runtime：宿主不按会话、也不按槽位重建 WebView。
 
 贡献这三个槽位要求清单声明 `footer` 能力（既有规则同时要求 `storage`）；
 未声明 `footer` 的清单在安装时就不接受这些槽位。
@@ -55,6 +64,9 @@
 - **生成事件时序**：宿主先写插件账本，再把事件批次送进 live 页面；等该插件所有
   live 页面的 `evaluate` 都结束（成功、失败都算 settled）后才 bump
   `generatedRevision` 并通知槽位。没有 live runtime 时不新建页面、不补发、不 bump。
+- **账本写入失败**：某个插件这一轮的账本 append 失败时，该插件不收到这条事件（宿主
+  记录日志），因此不会出现「有事件、账本 summary 却没有这一轮」的分裂；其他插件照常。
+  收到事件即代表该插件的账本 summary 已包含这一轮。
 - 页面的 `cuplivo.on('generated', fn)` 处理器在批次 `evaluate` 里同步/异步地运行；
   宿主可能紧接着触发该槽位的下一次 render。需要精确状态的插件以账本/`storage` 为准。
 
@@ -73,14 +85,16 @@ await cuplivo.ui.invalidate('sidebar.footer');
   （调用本身仍成功，`ok: true`），首次接受 resolve 为 `true`。
 - 不同槽位分别计；同一插件在不同页面（例如面板与 footer 共用 default runtime，
   但每个页面有自己的 gate）共享同一节流表。
-- 同通道还暴露已存在的 `cuplivo.ui.open_panel()`（无参数，打开插件自己的页面）。
+- 同通道还暴露 `cuplivo.ui.open_panel()`（无参数）。只有宿主在当前表面提供了真正的
+  页面 opener（例如选中文字动作设置的 opener）才 resolve `true`；没有 opener 或 opener
+  拒绝时返回可读的 `ok:false` 错误（`no panel opener …`），不会假成功。
 - shim 版本：5。
 
 ## 5. 安装授权口径
 
-`footer` 能力在同意卡与详情页写的是：插件可出现在左侧栏底部、输入框上方或下方，
-并收到**当前会话的 id 与标题**；不含消息正文。`chat.read` 仍只由需要正文的插件单独申请。
-同意卡在 `footer` 能力下列出这句说明。
+`footer` 能力在同意卡、`plugin_install` 审批卡与插件详情页都写明：插件可出现在左侧栏
+底部、输入框上方或下方，并收到**当前会话的 id 与标题**；不含消息正文。`chat.read`
+仍只由需要正文的插件单独申请。三处共用同一句 `pluginConsentFooter` 文案。
 
 ## 6. 高度预算
 

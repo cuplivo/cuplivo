@@ -901,7 +901,9 @@ macOS/iOS 每插件端口 + `incognito` 的 `WKWebsiteDataStore.nonPersistent()`
 
 **结论**：接受方案 A（`chat-slots.md`）。`sidebar.footer` / `composer.header` /
 `composer.footer` 三个会话槽位替代只出现在侧栏的 `chat.footer`；11 个槽位名数量不变。
-后两者挂在 `inputBarKey` 的测量子树里（输入栏上/下），选择模式自然隐藏。
+`composer.header` / `composer.footer` 挂在 `inputBarKey` 的测量子树里（输入栏上/下），
+多选时随输入栏隐藏；`sidebar.footer` 在 `SideDrawer` 自己的底部列里、不计入
+`inputBarHeight`，移动多选时隐藏、桌面多选保持现状。
 
 **契约**：有当前会话时 `render(slot, inputs)` 收到 `{conversationId,
 conversationTitle}`，无会话时省略两键；不写进 `cuplivo.context()`，default
@@ -914,15 +916,18 @@ runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树�
 `evaluate` 真正结束后才 bump `generatedRevision` 并通知槽位；没有 live runtime 不
 新建页面、不补发、不 bump。`cpl-token-ratio` 的 summary 在事件送达前已包含本轮，
 所以其 footer 现在在事件处理器运行后重画，不再重复计数（见 `rounds/i1187-conversation-slots.md`）。
+某插件账本 append 失败时该插件不收到这条事件（日志记录），避免事件与账本 summary 分裂。
 
 **作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
 必须在 `manifest.contributes.slots`，否则拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
 `ok:true,result:false`；只标脏，下一帧只重渲染该插件在该槽位的 surface，不重载文档、
-不重建 WebView。同通道暴露 `cuplivo.ui.open_panel()`；shim 版本 5。
+不重建 WebView。同通道暴露 `cuplivo.ui.open_panel()`：只有当前表面有真实 opener 才成功，
+否则返回可读 `ok:false` 错误，不假成功；shim 版本 5。
 
 **作者工具与文档**：`plugin_try` 的 enum/白名单/默认槽位、footer 草稿模板、creator
 prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`，更新
-`CONTEXT.md`、`r5`/`r45` 槽位表、`events-and-refresh.md` 与 consent 文案（7 份 ARB）。
+`CONTEXT.md`、`r5`/`r45` 槽位表、`events-and-refresh.md` 与 consent 文案（7 份 ARB）；
+`plugin_install` 审批卡与插件详情页也显示 `pluginConsentFooter` 披露。
 内置样例 `cpl-hello` 0.1.1、`cpl-token-ratio` 0.2.8 迁到 `sidebar.footer`。
 
 **不在本轮**：`conversation.changed` 事件、向 inputs 加消息条数/用量/正文、按会话建

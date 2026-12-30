@@ -157,7 +157,7 @@ void main() {
   });
 
   test('the prompt stays within a footer-sized budget', () {
-    // 4 891 chars today: the lifecycle bullet (how a plugin ages, and what to
+    // 4 968 chars today: the lifecycle bullet (how a plugin ages, and what to
     // repair after an update) is part of the prompt, not a second block. The
     // ceiling is a guard against quietly growing this into the GenUI skill
     // (~31 000 chars, seven times this), not a target to approach.

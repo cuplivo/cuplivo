@@ -9,7 +9,9 @@ import 'package:Cuplivo/core/services/plugins/plugin_events.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_page_engines.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_usage_ledger.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -174,6 +176,102 @@ void main() {
       expect(undeclared['error'], contains('not declared by this plugin'));
       expect(mounted.loads, 1, reason: 'invalidate never reloads the page');
       expect(other.loads, 1, reason: 'the second page is not reloaded either');
+    },
+  );
+
+  test(
+    'ui.open_panel succeeds only when the host can really open a page',
+    () async {
+      final host = provider.client!;
+      await host.render('cpl-events', slot: 'sidebar.footer');
+      final mounted = _engineOf(provider);
+      Future<Map<String, Object?>> openPanel() async {
+        final answer = await mounted.handler!(<String, Object?>{
+          'kind': 'call',
+          'op': 'ui',
+          'payload': <String, Object?>{'action': 'open_panel'},
+        });
+        return (answer! as Map).cast<String, Object?>();
+      }
+
+      // No opener yet: the client always gives the gate a closure, so this is the
+      // production shape that used to report a success that opened nothing.
+      final refused = await openPanel();
+      expect(refused['ok'], isFalse);
+      expect(refused['error'], contains('no page opener'));
+
+      final opened = <String>[];
+      provider.openPanel = (id) {
+        opened.add(id);
+        return true;
+      };
+      final accepted = await openPanel();
+      expect(accepted['ok'], isTrue);
+      expect(accepted['result'], isTrue);
+      expect(opened, ['cpl-events']);
+    },
+  );
+
+  test(
+    'a plugin whose ledger append failed is not told the event arrived',
+    () async {
+      final host = provider.client!;
+      await host.render('cpl-events', slot: 'sidebar.footer');
+      final mounted = _engineOf(provider);
+      // Make the plugin's data root a file: the ledger append fails before the
+      // event is offered to the client.
+      await File(
+        p.join(plugins.path, 'cpl-events', 'data'),
+      ).writeAsString('not a directory');
+
+      final logs = <String>[];
+      final previousDebugPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) logs.add(message);
+      };
+      addTearDown(() => debugPrint = previousDebugPrint);
+      final revisionBefore = provider.generatedRevision;
+
+      PluginEvents.instance.emitMessage(
+        ChatMessage(
+          id: 'm-append-fails',
+          role: 'assistant',
+          conversationId: 'c1',
+          content: 'answer',
+          timestamp: DateTime(2026, 12, 13, 13),
+          providerId: 'deepseek',
+          modelId: 'deepseek-v3',
+          finishUsage: const TokenUsage(
+            promptTokens: 10,
+            completionTokens: 2,
+            cachedTokens: 0,
+            cacheWriteTokens: 0,
+          ),
+        ),
+        conversation: Conversation(id: 'c1', title: '周报草稿'),
+      );
+
+      final failed = Stopwatch()..start();
+      while (!logs.any((line) => line.contains('usage append failed')) &&
+          failed.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        logs.any((line) => line.contains('usage append failed')),
+        isTrue,
+        reason: 'the append must have been attempted and failed',
+      );
+
+      // Give the client's flush window time to pass: the failed recipient must
+      // not have been handed the event at all.
+      await Future<void>.delayed(
+        PluginWebClient.eventFlushDelay + const Duration(milliseconds: 250),
+      );
+      expect(
+        mounted.scripts.where((s) => s.contains('__cuplivo.emitBatch')),
+        isEmpty,
+      );
+      expect(provider.generatedRevision, revisionBefore);
     },
   );
 }

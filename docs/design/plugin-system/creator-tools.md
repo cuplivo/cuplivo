@@ -172,7 +172,7 @@ plugin_try {"draftId":"d-4f2a9c1e","slot":"sidebar.footer"}
 `ContextSource` 加一个 `pluginCreator`，只在开关打开时出现。
 
 内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
-模型读不完也用不上）。**实际英文提示 4 891 字符 / 649 词，按 4 字符/token 估 ≈ 1 220 tokens**，
+模型读不完也用不上）。**实际英文提示 4 968 字符 / 663 词，按 4 字符/token 估 ≈ 1 240 tokens**，
 比把 GenUI 技能整套塞进去小一个量级。`plugin_new(from:)` 那一段是新插件与「重开已装插件」共用
 的入口：草稿、`/plugins/<id>/` 与安装卡三者的关系都在这里说清。正文如下（`plugin_creator`
 标签是注入边界）：
@@ -199,7 +199,8 @@ What works (no more):
   "composer.footer" (below it). When a conversation is open a session slot calls
   render(slot, {conversationId, conversationTitle}); with none open it omits both.
   cuplivo.ui.invalidate(slot) marks a declared slot dirty (same plugin+slot at most
-  once per 2s); cuplivo.ui.open_panel() opens your page.
+  once per 2s); cuplivo.ui.open_panel() opens your page where the host offers an
+  opener (else it is refused with a readable error).
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
   llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,

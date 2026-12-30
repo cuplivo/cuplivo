@@ -74,7 +74,7 @@ Future<void> showPluginSelectionAction(
     // The plugin's page is a normal route now (round U-WebView-Host A); its
     // body hosts the document the runtime already holds, so this is not a
     // second document either.
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     unawaited(
       openPluginPageRoute(
         context,
@@ -82,6 +82,7 @@ Future<void> showPluginSelectionAction(
         title: provider.nameOf(id) ?? '',
       ),
     );
+    return true;
   };
   final host = await provider.renderer();
   if (!context.mounted) return;

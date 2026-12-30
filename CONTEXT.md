@@ -1421,7 +1421,8 @@ Confirmed limitations (evidence first, carried by ADR-0013):
   returns GenUI **source text**. Each call is one `callHandler` round trip whose promise resolves with the host's answer;
   a refusal rejects with an `Error` rather than resolving to `undefined`. `cuplivo.ui.invalidate(slot)` marks a
   declared, `footer`-gated slot dirty (at most once per plugin and slot every 2 s); `cuplivo.ui.open_panel()` opens the
-  plugin's page. The shim is version 5.
+  plugin's page only where the surface has a real opener and otherwise refuses with a readable error. The shim is
+  version 5.
 - **面板 (panel)**: The same document, given a full-screen box instead of its one pixel. Opening one never reloads or
   re-evaluates anything, and pins that runtime against eviction.
 - **运行时池 (runtime pool)**: At most 6 live pages on a desktop and 3 on a phone — the app browser's own numbers. The

@@ -6,7 +6,7 @@
 
 ### 新增
 
-- **插件作者 API**：`cuplivo.ui.invalidate(slot)` 把已声明的槽位标脏，宿主在下一帧重画（同一插件同一槽位 ≥2 秒节流）；同一通道暴露 `cuplivo.ui.open_panel()`
+- **插件作者 API**：`cuplivo.ui.invalidate(slot)` 把已声明的槽位标脏，宿主在下一帧重画（同一插件同一槽位 ≥2 秒节流）；同一通道暴露 `cuplivo.ui.open_panel()`，只有宿主有真实页面 opener 时才成功
 
 ### 变更
 

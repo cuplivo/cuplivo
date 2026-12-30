@@ -6,7 +6,7 @@
 
 ### Added
 
-- **Plugin author API**: `cuplivo.ui.invalidate(slot)` marks a declared slot dirty so the host redraws it on the next frame (at most once per plugin and slot every 2 s); `cuplivo.ui.open_panel()` is exposed beside it
+- **Plugin author API**: `cuplivo.ui.invalidate(slot)` marks a declared slot dirty so the host redraws it on the next frame (at most once per plugin and slot every 2 s); `cuplivo.ui.open_panel()` is exposed beside it and succeeds only where the host has a real page opener
 
 ### Changed
 

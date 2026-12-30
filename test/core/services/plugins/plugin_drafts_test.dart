@@ -105,7 +105,7 @@ void main() {
       expect(manifest.id, 'daily-tokens');
       expect(manifest.has('footer'), isTrue);
       expect(manifest.has('storage'), isTrue);
-      expect(manifest.slots.single.slot, 'chat.footer');
+      expect(manifest.slots.single.slot, 'sidebar.footer');
     },
   );
 

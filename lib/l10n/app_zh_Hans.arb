@@ -8652,7 +8652,7 @@
   "pluginCapUsage": "接收 token 计数",
   "pluginCapStorage": "保存自己的数据",
   "pluginCapTools": "向模型提供工具",
-  "pluginCapFooter": "出现在页脚",
+  "pluginCapFooter": "出现在侧栏底部、输入框上方或下方",
   "pluginCapPanel": "拥有独立面板",
   "pluginCapSettings": "在设置里加一段",
   "pluginCapWorkspace": "打开工作区页面",
@@ -8703,6 +8703,7 @@
   "pluginCreatorPromptSave": "保存",
   "pluginConsentGeneratedBasic": "每次回复结束时，会把这一轮的 token 用量、供应商/模型/助手名称与会话标题发给它；不含消息正文。",
   "pluginConsentGeneratedContent": "同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。",
+  "pluginConsentFooter": "可以出现在侧栏底部、输入框上方或下方，并会收到当前会话的 id 与标题；不含消息正文。",
   "recycleBinKindPlugin": "插件",
   "recycleBinDetailVersion": "版本",
   "recycleBinRestorePluginConsent": "插件代码会以它声明的权限运行，因此还原前需要你确认。"

@@ -24724,7 +24724,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pluginCapTools => 'Давать инструменты модели';
 
   @override
-  String get pluginCapFooter => 'Показываться в подвале';
+  String get pluginCapFooter =>
+      'Показываться внизу боковой панели, над полем ввода или под ним';
 
   @override
   String get pluginCapPanel => 'Иметь свою панель';
@@ -24896,6 +24897,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Так как плагину разрешено читать чаты, он также получает текст сообщения пользователя и ответа за этот раунд.';
+
+  @override
+  String get pluginConsentFooter =>
+      'Он может появляться внизу боковой панели, над полем ввода или под ним и получает id и название текущей беседы; текст сообщений — нет.';
 
   @override
   String get recycleBinKindPlugin => 'Плагин';

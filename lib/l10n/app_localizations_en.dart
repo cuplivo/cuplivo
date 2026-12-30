@@ -24257,7 +24257,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginCapTools => 'Offer tools to the model';
 
   @override
-  String get pluginCapFooter => 'Appear in the footer';
+  String get pluginCapFooter =>
+      'Appear at the sidebar bottom, above or below the composer';
 
   @override
   String get pluginCapPanel => 'Have its own panel';
@@ -24430,6 +24431,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Because it can also read chats, it additionally receives this round\'s user message and reply text.';
+
+  @override
+  String get pluginConsentFooter =>
+      'It can appear in the sidebar footer, above the input or below it, and receives the current conversation\'s id and title; never its messages.';
 
   @override
   String get recycleBinKindPlugin => 'Plugin';

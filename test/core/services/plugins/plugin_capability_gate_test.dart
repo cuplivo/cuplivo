@@ -9,7 +9,10 @@ import 'package:Cuplivo/core/services/plugins/plugin_tool_replies.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-PluginManifest manifestWith(List<String> capabilities) {
+PluginManifest manifestWith(
+  List<String> capabilities, {
+  Map<String, Object?>? contributes,
+}) {
   // A page opens in exactly one of `panel` / `workspace`, so a list holding
   // both (the frozen set) drops the panel one: this helper is about the gate,
   // not about the page rule, which has its own test.
@@ -34,6 +37,7 @@ PluginManifest manifestWith(List<String> capabilities) {
     if (caps.contains(PluginCapabilities.workspace)) 'ui': 'ui/index.html',
     if (caps.contains(PluginCapabilities.background))
       'backgroundIntervalSeconds': 60,
+    if (contributes != null) 'contributes': contributes,
   };
   return PluginManifest.fromJson(json);
 }
@@ -326,5 +330,121 @@ void main() {
     final theme = await gate.call('theme.apply', const {'tokens': {}});
     expect(theme['ok'], isFalse);
     expect(theme['error'], contains('not granted in a dry run'));
+  });
+
+  test(
+    'ui.invalidate checks the capability, the declared slot and a host',
+    () async {
+      final marked = <String>[];
+      final manifest = manifestWith(
+        const [PluginCapabilities.footer, PluginCapabilities.storage],
+        contributes: {
+          'slots': [
+            {'slot': 'sidebar.footer'},
+            {'slot': 'composer.header'},
+          ],
+        },
+      );
+      PluginCapabilityGate gate({void Function(String slot)? onInvalidate}) =>
+          PluginCapabilityGate(
+            pluginId: 'dev.test.gate',
+            manifest: manifest,
+            store: PluginDataStore(root: root.path),
+            log: (_) {},
+            onInvalidate: onInvalidate,
+          );
+
+      final denied = await gateFor(
+        const [],
+      ).call('ui', {'action': 'invalidate', 'slot': 'sidebar.footer'});
+      expect(denied['ok'], isFalse);
+      expect(denied['error'], contains('requires the "footer" capability'));
+
+      final undeclared = await gate(
+        onInvalidate: marked.add,
+      ).call('ui', {'action': 'invalidate', 'slot': 'composer.footer'});
+      expect(undeclared['ok'], isFalse);
+      expect(undeclared['error'], contains('not declared by this plugin'));
+
+      final ok = await gate(
+        onInvalidate: marked.add,
+      ).call('ui', {'action': 'invalidate', 'slot': 'sidebar.footer'});
+      expect(ok, {'ok': true, 'result': true});
+      expect(marked, ['sidebar.footer']);
+
+      final noHost = await gate().call('ui', {
+        'action': 'invalidate',
+        'slot': 'sidebar.footer',
+      });
+      expect(noHost['ok'], isFalse);
+      expect(noHost['error'], contains('no surface to invalidate'));
+    },
+  );
+
+  test('ui.invalidate is throttled per plugin and slot', () async {
+    var now = DateTime(2026, 1, 1, 12);
+    final throttle = PluginInvalidateThrottle(now: () => now);
+    final marked = <String>[];
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(
+        const [PluginCapabilities.footer, PluginCapabilities.storage],
+        contributes: {
+          'slots': [
+            {'slot': 'sidebar.footer'},
+            {'slot': 'composer.header'},
+          ],
+        },
+      ),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      onInvalidate: marked.add,
+      invalidateThrottle: throttle,
+    );
+
+    Map<String, Object?> invalidate(String slot) => {
+      'action': 'invalidate',
+      'slot': slot,
+    };
+    expect(await gate.call('ui', invalidate('sidebar.footer')), {
+      'ok': true,
+      'result': true,
+    });
+    expect(await gate.call('ui', invalidate('sidebar.footer')), {
+      'ok': true,
+      'result': false,
+    });
+    // A different slot is a different mark.
+    expect(await gate.call('ui', invalidate('composer.header')), {
+      'ok': true,
+      'result': true,
+    });
+    expect(marked, ['sidebar.footer', 'composer.header']);
+
+    now = now.add(const Duration(seconds: 2));
+    expect(await gate.call('ui', invalidate('sidebar.footer')), {
+      'ok': true,
+      'result': true,
+    });
+    expect(marked, ['sidebar.footer', 'composer.header', 'sidebar.footer']);
+  });
+
+  test('ui.open_panel still reaches the host panel', () async {
+    var opened = 0;
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const [
+        PluginCapabilities.footer,
+        PluginCapabilities.storage,
+      ]),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      openPanel: () => opened++,
+    );
+    expect(await gate.call('ui', {'action': 'open_panel'}), {
+      'ok': true,
+      'result': true,
+    });
+    expect(opened, 1);
   });
 }

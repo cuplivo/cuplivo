@@ -73,6 +73,11 @@ void main() {
     // so the content-tier sentence stays out.
     expect(find.text(l10n.pluginConsentGeneratedBasic), findsOneWidget);
     expect(find.text(l10n.pluginConsentGeneratedContent), findsNothing);
+    // footer names the three session slots and what render() receives.
+    expect(find.text(l10n.pluginConsentFooter), findsOneWidget);
+    expect(l10n.pluginConsentFooter, contains('会话'));
+    expect(l10n.pluginCapFooter, contains('侧栏'));
+    expect(l10n.pluginCapFooter, contains('输入框'));
     // No model-role prose on this card.
     expect(find.textContaining('含供应商'), findsNothing);
   });

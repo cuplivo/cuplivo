@@ -154,6 +154,19 @@ class PluginProvider extends ChangeNotifier {
   int get generatedRevision => _generatedRevision;
   int _generatedRevision = 0;
 
+  /// Per plugin+slot counts from `cuplivo.ui.invalidate`. Kept apart from
+  /// [generatedRevision] so an explicit invalidate redraws the slot the plugin
+  /// named without redrawing every other slot in the app.
+  final Map<String, int> _slotInvalidations = <String, int>{};
+
+  /// What one plugin's contribution to [slot] reads as its revision: global
+  /// generation refreshes still reach every slot, and an explicit invalidate
+  /// moves only the pair it names.
+  int slotRevision(String pluginId, String slot) {
+    final bumped = _slotInvalidations['$pluginId\u0000$slot'] ?? 0;
+    return _generatedRevision + bumped;
+  }
+
   StreamSubscription<PluginUsageEvent>? _eventsSub;
 
   /// One ledger per plugin, kept for the process lifetime: `PluginDataStore`
@@ -396,7 +409,7 @@ class PluginProvider extends ChangeNotifier {
   Future<String> tryDraft({
     required PluginDraft draft,
     required PluginManifest manifest,
-    String slot = 'chat.footer',
+    String slot = PluginSlotNames.sidebarFooter,
     Map<String, Object?> inputs = const <String, Object?>{},
     Duration timeout = const Duration(seconds: 10),
   }) async {
@@ -534,7 +547,7 @@ class PluginProvider extends ChangeNotifier {
     final directory = _directory;
     if (directory == null) return;
     final labelled = _withNames(event);
-    var delivered = false;
+    final deliveries = <Future<bool>>[];
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
       try {
@@ -545,19 +558,35 @@ class PluginProvider extends ChangeNotifier {
         debugPrint('plugin $pluginId: usage append failed: $failure');
       }
       final client = _client;
-      if (client != null &&
+      if (client != null) {
+        deliveries.add(
           client.deliverGenerated(
             pluginId,
             labelled,
             withContent: _contentRecipients.contains(pluginId),
-          )) {
-        delivered = true;
+          ),
+        );
       }
     }
-    if (delivered && !_disposed) {
+    if (deliveries.isEmpty) return;
+    // The client's future settles after every live page of that plugin has
+    // evaluated the event batch (or the attempt failed). Only then may the slot
+    // be told to ask again: a redraw before the page's handler ran would read
+    // the old in-memory state and invite a duplicate count.
+    final delivered = await Future.wait(deliveries);
+    if (delivered.any((delivered) => delivered) && !_disposed) {
       _generatedRevision++;
       notifyListeners();
     }
+  }
+
+  /// `cuplivo.ui.invalidate(slot)` reached a live page: mark it dirty and let
+  /// the slot view redraw on the next frame. The gate already checked the slot
+  /// against the manifest and applied the 2 s throttle.
+  void _invalidateSlot(String pluginId, String slot) {
+    final key = '$pluginId\u0000$slot';
+    _slotInvalidations[key] = (_slotInvalidations[key] ?? 0) + 1;
+    if (!_disposed) notifyListeners();
   }
 
   /// One record with the display names it will carry into the ledger.
@@ -1030,6 +1059,10 @@ class PluginProvider extends ChangeNotifier {
       if (manifest == null) continue;
       if (!manifest.slots.any((spec) => spec.slot == slot)) continue;
       if (!await catalog.isEnabled(entry.id)) continue;
+      if (PluginSlotNames.sessionSlots.contains(slot) &&
+          !manifest.has(PluginCapabilities.footer)) {
+        continue;
+      }
       contributors.add(entry.id);
     }
     if (contributors.isEmpty) return contributors;
@@ -1224,6 +1257,7 @@ class PluginProvider extends ChangeNotifier {
         }
         return refusal;
       },
+      invalidateSlot: _invalidateSlot,
     );
   }
 

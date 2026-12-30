@@ -430,7 +430,7 @@ void main() {
       );
 
       expect(
-        client.deliverGenerated('cpl-page', event, withContent: false),
+        await client.deliverGenerated('cpl-page', event, withContent: false),
         isTrue,
       );
       await Future<void>.delayed(
@@ -445,7 +445,7 @@ void main() {
       expect(batches.single, isNot(contains('content')));
 
       expect(
-        client.deliverGenerated('cpl-page', event, withContent: true),
+        await client.deliverGenerated('cpl-page', event, withContent: true),
         isTrue,
       );
       await Future<void>.delayed(
@@ -457,7 +457,7 @@ void main() {
       expect(contentBatch, contains('content'));
 
       expect(
-        client.deliverGenerated('missing', event, withContent: false),
+        await client.deliverGenerated('missing', event, withContent: false),
         isFalse,
       );
     },
@@ -515,7 +515,7 @@ void main() {
     );
 
     expect(
-      client.deliverGenerated('cpl-page', event, withContent: false),
+      await client.deliverGenerated('cpl-page', event, withContent: false),
       isTrue,
     );
     await Future<void>.delayed(
@@ -524,7 +524,7 @@ void main() {
     expect(client.isLive('cpl-page'), isTrue);
 
     expect(
-      client.deliverGenerated('cpl-page', event, withContent: false),
+      await client.deliverGenerated('cpl-page', event, withContent: false),
       isTrue,
     );
     await Future<void>.delayed(
@@ -533,6 +533,125 @@ void main() {
     expect(client.isLive('cpl-page'), isFalse);
     expect(view.disposed, isTrue);
   });
+
+  test(
+    'a generated event settles only after its batch ran, for every live page',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'event_order_client_test',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-page'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-page',
+          'name': 'Page',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['events', 'usage'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"x\\")"; }',
+      );
+
+      final views = <PluginRuntimeKey, FakeWebView>{};
+      final sawEvent = <PluginRuntimeKey, bool>{};
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (key) async {
+          final view = FakeWebView();
+          sawEvent[key] = false;
+          view.onEvaluate = (script) {
+            if (script.contains('__cuplivo.emitBatch')) {
+              sawEvent[key] = true;
+              return;
+            }
+            final match = RegExp(
+              r'__cuplivo\.render\((\d+)',
+            ).firstMatch(script);
+            if (match == null) return;
+            final source = sawEvent[key]!
+                ? 'root = Text(text="after")'
+                : 'root = Text(text="before")';
+            unawaited(
+              view.callFromPage(<String, Object?>{
+                'kind': 'rendered',
+                'id': int.parse(match.group(1)!),
+                'message': <String, Object?>{'ok': true, 'source': source},
+              }),
+            );
+          };
+          views[key] = view;
+          return view;
+        },
+      );
+      addTearDown(client.dispose);
+      final second = PluginRuntimeKey.conversation('cpl-page', 'conv-1');
+      expect(await client.render('cpl-page'), contains('before'));
+      await client.renderInstance(second);
+      final event = PluginUsageEvent(
+        at: DateTime(2026, 12, 13),
+        providerId: 'deepseek',
+        providerName: 'DeepSeek',
+        modelId: 'deepseek-v3',
+        modelName: 'DeepSeek V3',
+        assistantId: 'a1',
+        assistantName: '默认助手',
+        conversationId: 'c1',
+        conversationTitle: '周报草稿',
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        totalTokens: 2,
+      );
+
+      var settled = false;
+      final delivery = client
+          .deliverGenerated('cpl-page', event, withContent: false)
+          .then((delivered) {
+            settled = true;
+            return delivered;
+          });
+      // The 500 ms batch window has not elapsed, so nothing has been evaluated
+      // and no caller may be told the event is in.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(settled, isFalse);
+      expect(sawEvent.values, everyElement(isFalse));
+
+      expect(await delivery, isTrue);
+      expect(sawEvent.values, everyElement(isTrue));
+      expect(views, hasLength(2));
+      for (final view in views.values) {
+        expect(
+          view.documents,
+          hasLength(1),
+          reason: 'no loadDocument for an event',
+        );
+      }
+
+      // A render issued after the delivery sees what the handler changed.
+      expect(await client.render('cpl-page'), contains('after'));
+      final scripts = views[PluginRuntimeKey.plugin('cpl-page')]!.scripts;
+      final emitted = scripts.lastIndexWhere(
+        (script) => script.contains('__cuplivo.emitBatch'),
+      );
+      final rendered = scripts.lastIndexWhere(
+        (script) => script.contains('__cuplivo.render'),
+      );
+      expect(emitted, lessThan(rendered));
+    },
+  );
 
   group('a creator draft', () {
     late Directory root;

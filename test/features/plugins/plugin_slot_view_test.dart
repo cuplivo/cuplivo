@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:Cuplivo/core/services/plugins/plugin_renderer.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_slot_view.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
@@ -31,6 +33,33 @@ class _FailingRenderer implements PluginRenderer {
     Map<String, Object?> inputs = const <String, Object?>{},
   }) async {
     throw StateError('插件清单有误：runtime must be "lua"');
+  }
+}
+
+/// Records what each render was asked with and can hold the answer open, so a
+/// test can observe the frame between asking and receiving.
+class _RecordingRenderer implements PluginRenderer {
+  final List<Map<String, Object?>> calls = <Map<String, Object?>>[];
+  final List<Completer<String>> pending = <Completer<String>>[];
+  bool manual = false;
+
+  @override
+  Future<String> render(
+    String pluginId, {
+    String op = 'panel_state',
+    String? slot,
+    Map<String, Object?> inputs = const <String, Object?>{},
+  }) {
+    calls.add(Map<String, Object?>.of(inputs));
+    if (manual) {
+      final completer = Completer<String>();
+      pending.add(completer);
+      return completer.future;
+    }
+    final id = inputs['conversationId'] ?? 'none';
+    return Future<String>.value(
+      'ui 1 catalog "kelivo.native/1"\nroot = Text(text="$id")',
+    );
   }
 }
 
@@ -179,5 +208,142 @@ root = Column(children=[n1,n2])
     expect(tester.takeException(), isNull);
     expect(find.text('16.2M tokens'), findsOneWidget);
     expect(find.text('2h 14m 后切换'), findsOneWidget);
+  });
+
+  testWidgets(
+    'new inputs hide the old tree and reload; identical inputs do not reload',
+    (tester) async {
+      final renderer = _RecordingRenderer();
+      Widget view(Map<String, Object?> inputs) => wrap(
+        PluginSlotView(
+          host: renderer,
+          pluginId: 'cpl-inputs',
+          slot: 'sidebar.footer',
+          inputs: inputs,
+        ),
+      );
+
+      await tester.pumpWidget(
+        view(const <String, Object?>{
+          'conversationId': 'conv-a',
+          'conversationTitle': 'A',
+        }),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.text('conv-a'), findsOneWidget);
+      expect(renderer.calls, hasLength(1));
+
+      // A rebuilt map with the same entries is the same surface.
+      await tester.pumpWidget(
+        view(const <String, Object?>{
+          'conversationId': 'conv-a',
+          'conversationTitle': 'A',
+        }),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(renderer.calls, hasLength(1));
+      expect(find.text('conv-a'), findsOneWidget);
+
+      renderer.manual = true;
+      await tester.pumpWidget(
+        view(const <String, Object?>{
+          'conversationId': 'conv-b',
+          'conversationTitle': 'B',
+        }),
+      );
+      await tester.pump();
+      expect(
+        find.text('conv-a'),
+        findsNothing,
+        reason: 'the old conversation must not stand in for the new one',
+      );
+      expect(renderer.calls, hasLength(2));
+      expect(renderer.calls.last['conversationId'], 'conv-b');
+
+      renderer.pending.single.complete(
+        'ui 1 catalog "kelivo.native/1"\nroot = Text(text="conv-b")',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.text('conv-b'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a late answer for the previous conversation is dropped', (
+    tester,
+  ) async {
+    final renderer = _RecordingRenderer()..manual = true;
+    Widget view(Map<String, Object?> inputs) => wrap(
+      PluginSlotView(
+        host: renderer,
+        pluginId: 'cpl-epoch',
+        slot: 'sidebar.footer',
+        inputs: inputs,
+      ),
+    );
+
+    await tester.pumpWidget(
+      view(const <String, Object?>{'conversationId': 'conv-a'}),
+    );
+    await tester.pump();
+    expect(renderer.pending, hasLength(1));
+
+    await tester.pumpWidget(
+      view(const <String, Object?>{'conversationId': 'conv-b'}),
+    );
+    await tester.pump();
+    expect(renderer.pending, hasLength(2));
+
+    renderer.pending[0].complete(
+      'ui 1 catalog "kelivo.native/1"\nroot = Text(text="conv-a")',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('conv-a'), findsNothing);
+
+    renderer.pending[1].complete(
+      'ui 1 catalog "kelivo.native/1"\nroot = Text(text="conv-b")',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('conv-b'), findsOneWidget);
+    expect(find.text('conv-a'), findsNothing);
+  });
+
+  testWidgets('a revision refresh keeps the old tree until the next answer', (
+    tester,
+  ) async {
+    final renderer = _RecordingRenderer();
+    Widget view(int revision) => wrap(
+      PluginSlotView(
+        host: renderer,
+        pluginId: 'cpl-carry',
+        slot: 'sidebar.footer',
+        inputs: const <String, Object?>{'conversationId': 'conv-a'},
+        revision: revision,
+      ),
+    );
+
+    await tester.pumpWidget(view(0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('conv-a'), findsOneWidget);
+
+    renderer.manual = true;
+    await tester.pumpWidget(view(1));
+    await tester.pump();
+    // Same conversation, same surface: the rendered tree stays (and with it
+    // the controller's local input state) while the refresh is in flight.
+    expect(find.text('conv-a'), findsOneWidget);
+    expect(renderer.pending, hasLength(1));
+
+    renderer.pending.single.complete(
+      'ui 1 catalog "kelivo.native/1"\nroot = Text(text="refreshed")',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('refreshed'), findsOneWidget);
   });
 }

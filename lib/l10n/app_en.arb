@@ -31142,9 +31142,9 @@
   "@pluginCapTools": {
     "description": "Plugin detail page: pluginCapTools."
   },
-  "pluginCapFooter": "Appear in the footer",
+  "pluginCapFooter": "Appear at the sidebar bottom, above or below the composer",
   "@pluginCapFooter": {
-    "description": "Plugin detail page: pluginCapFooter."
+    "description": "Capability label on the plugin detail page and the install card: the plugin can contribute to sidebar.footer, composer.header and composer.footer, which are tied to the conversation on screen."
   },
   "pluginCapPanel": "Have its own panel",
   "@pluginCapPanel": {
@@ -31370,6 +31370,10 @@
   "pluginConsentGeneratedContent": "Because it can also read chats, it additionally receives this round's user message and reply text.",
   "@pluginConsentGeneratedContent": {
     "description": "Consent line added when the same plugin also holds chat.read: the content tier includes this round's message text."
+  },
+  "pluginConsentFooter": "It can appear in the sidebar footer, above the input or below it, and receives the current conversation's id and title; never its messages.",
+  "@pluginConsentFooter": {
+    "description": "Consent line when a plugin declares footer: where the session slots appear and that render() receives the current conversation's id and title, without message text."
   },
   "recycleBinKindPlugin": "Plugin",
   "@recycleBinKindPlugin": {

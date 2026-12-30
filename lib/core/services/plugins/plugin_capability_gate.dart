@@ -8,6 +8,35 @@ import 'plugin_manifest.dart';
 import 'plugin_page_context.dart';
 import 'plugin_tool_replies.dart';
 
+/// The once-per-window rule for `cuplivo.ui.invalidate`.
+///
+/// The page may ask to be redrawn as often as it likes, but the host coalesces
+/// those asks per plugin and slot: the first marks the slot dirty, the next
+/// ones inside the window are answered `false`. A shared instance is what
+/// makes the rule apply across every page a plugin has open, not just the one
+/// that called. [now] is injectable so a test can advance the clock without
+/// sleeping.
+class PluginInvalidateThrottle {
+  PluginInvalidateThrottle({
+    this.window = const Duration(seconds: 2),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final Duration window;
+  final DateTime Function() _now;
+  final Map<String, DateTime> _last = <String, DateTime>{};
+
+  /// Whether this ask may mark the slot dirty now.
+  bool accept(String pluginId, String slot) {
+    final now = _now();
+    final key = '$pluginId\u0000$slot';
+    final last = _last[key];
+    if (last != null && now.difference(last) < window) return false;
+    _last[key] = now;
+    return true;
+  }
+}
+
 /// One host call a plugin may make.
 typedef PluginCallHandler =
     Future<Map<String, Object?>> Function(Map<String, dynamic> payload);
@@ -47,6 +76,8 @@ class PluginCapabilityGate {
     this.applyTheme,
     this.pageContext,
     this.grantedCapabilities,
+    this.onInvalidate,
+    this.invalidateThrottle,
   }) : _log = log ?? debugPrint;
 
   /// When non-null, only these capabilities are granted for this gate even when
@@ -83,6 +114,16 @@ class PluginCapabilityGate {
   /// Opens the plugin's own page, for an action that produced something worth
   /// looking at. Null in a surface with nowhere to push a page.
   final void Function()? openPanel;
+
+  /// Marks one declared slot of this plugin dirty; the host redraws it on the
+  /// next frame without reloading the page. Null when the surface has no slot
+  /// host to tell.
+  final void Function(String slot)? onInvalidate;
+
+  /// The coalescing rule shared by every page of one plugin. Null means the
+  /// caller does not ask for throttle (a throwaway dry-run gate); the runtimes
+  /// the client creates always pass one.
+  final PluginInvalidateThrottle? invalidateThrottle;
 
   /// The app's UI language, so a page can write its own copy in it.
   ///
@@ -160,6 +201,30 @@ class PluginCapabilityGate {
           };
         }
         open();
+        return <String, Object?>{'ok': true, 'result': true};
+      }
+      if (action == 'invalidate') {
+        final slot = payload['slot']?.toString() ?? '';
+        if (!manifest.slots.any((spec) => spec.slot == slot)) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'slot "$slot" is not declared by this plugin',
+          };
+        }
+        final throttle = invalidateThrottle;
+        if (throttle != null && !throttle.accept(pluginId, slot)) {
+          // The slot is already dirty from an ask inside the window; the
+          // page did nothing wrong, so this is a quiet "nothing new".
+          return <String, Object?>{'ok': true, 'result': false};
+        }
+        final invalidate = onInvalidate;
+        if (invalidate == null) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'no surface to invalidate on this page',
+          };
+        }
+        invalidate(slot);
         return <String, Object?>{'ok': true, 'result': true};
       }
       return <String, Object?>{

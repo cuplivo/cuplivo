@@ -154,8 +154,8 @@ class PluginToolCardSpec {
 
 /// The eleven slots a plugin may contribute to (frozen in round 4+5).
 abstract final class PluginSlotNames {
-  static const String chatFooter = 'chat.footer';
   static const String composerHeader = 'composer.header';
+  static const String composerFooter = 'composer.footer';
   static const String messageActions = 'chat.message.actions';
   static const String selectionActions = 'selection.actions';
 
@@ -170,8 +170,8 @@ abstract final class PluginSlotNames {
   static const String chatWebview = 'chat.webview';
 
   static const Set<String> all = {
-    chatFooter,
     composerHeader,
+    composerFooter,
     messageActions,
     selectionActions,
     composerActions,
@@ -181,6 +181,15 @@ abstract final class PluginSlotNames {
     panelPage,
     workspace,
     chatWebview,
+  };
+
+  /// Slots that are tied to the conversation currently on screen. Their render
+  /// inputs carry the conversation's id and title, and contributing to one
+  /// requires the `footer` capability.
+  static const Set<String> sessionSlots = {
+    sidebarFooter,
+    composerHeader,
+    composerFooter,
   };
 
   /// Slots whose content is a list of actions rather than a GenUI tree.
@@ -989,6 +998,16 @@ class PluginManifest {
           }
           prompts.add(PluginPromptSpec(id: id, text: text));
         }
+      }
+    }
+    // Every session slot shows the current conversation's id and title, so it
+    // is the same footer capability the author already asks for to appear
+    // there; the manifest rule keeps a slot from riding a grant it never
+    // declared.
+    for (final spec in slots) {
+      if (PluginSlotNames.sessionSlots.contains(spec.slot) &&
+          !capabilities.contains(PluginCapabilities.footer)) {
+        errors.add('${spec.slot} requires the "footer" capability');
       }
     }
     // Prompt fragments are not a runtime grant: they are declared in the

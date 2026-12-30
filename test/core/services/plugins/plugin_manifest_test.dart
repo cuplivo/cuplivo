@@ -180,7 +180,7 @@ void main() {
       ..['contributes'] = {
         'slots': [
           {
-            'slot': 'chat.footer',
+            'slot': 'sidebar.footer',
             'refresh': {'visibleEverySec': 60},
           },
           {
@@ -202,7 +202,7 @@ void main() {
 
     final manifest = PluginManifest.fromJson(json);
     expect(manifest.slots, hasLength(2));
-    expect(manifest.slots.first.slot, 'chat.footer');
+    expect(manifest.slots.first.slot, 'sidebar.footer');
     expect(manifest.slots.first.refreshSeconds, 60);
     final lookup = manifest.slots.last.actions.single;
     expect(lookup.id, 'lookup');
@@ -403,6 +403,55 @@ void main() {
       PluginManifest.fromJson(valid).has(PluginCapabilities.footer),
       isTrue,
     );
+  });
+
+  test('the eleven slots name the three conversation surfaces', () {
+    expect(PluginSlotNames.all, hasLength(11));
+    expect(
+      PluginSlotNames.all,
+      containsAll(<String>[
+        'sidebar.footer',
+        'composer.header',
+        'composer.footer',
+      ]),
+    );
+    expect(PluginSlotNames.all, isNot(contains('chat.footer')));
+    expect(PluginSlotNames.sessionSlots, <String>{
+      'sidebar.footer',
+      'composer.header',
+      'composer.footer',
+    });
+  });
+
+  test('a session slot requires the footer capability', () {
+    for (final slot in PluginSlotNames.sessionSlots) {
+      final withoutFooter = validJson()
+        ..['capabilities'] = ['panel', 'tools', 'storage']
+        ..['contributes'] = {
+          'slots': [
+            {'slot': slot},
+          ],
+        };
+      expect(
+        () => PluginManifest.fromJson(withoutFooter),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('requires the "footer" capability'),
+          ),
+        ),
+        reason: '$slot must be gated by footer',
+      );
+      final withFooter = validJson()
+        ..['capabilities'] = ['panel', 'tools', 'storage', 'footer']
+        ..['contributes'] = {
+          'slots': [
+            {'slot': slot},
+          ],
+        };
+      expect(PluginManifest.fromJson(withFooter).slots.single.slot, slot);
+    }
   });
 
   test('a UI locale tag finds the manifest entry', () {

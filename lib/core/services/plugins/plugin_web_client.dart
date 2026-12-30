@@ -53,7 +53,9 @@ class PluginWebClient implements PluginRenderer {
     this.applyTheme,
     this.log,
     this.unmountView,
-  }) {
+    this.invalidateSlot,
+    PluginInvalidateThrottle? invalidateThrottle,
+  }) : invalidateThrottle = invalidateThrottle ?? PluginInvalidateThrottle() {
     _pool = PluginRuntimePool(limit: limit, create: _create);
   }
 
@@ -96,6 +98,17 @@ class PluginWebClient implements PluginRenderer {
   applyTheme;
 
   final void Function(String pluginId, String message)? log;
+
+  /// Marks one slot of one plugin dirty so the host redraws its slot view.
+  ///
+  /// The UI layer passes a callback that bumps the provider's slot revision;
+  /// the client itself never reloads a document for this. Null in a harness
+  /// that has no slot views.
+  final void Function(String pluginId, String slot)? invalidateSlot;
+
+  /// Shared by every gate this client creates, so the 2 s rule holds across
+  /// all pages a plugin has open, not once per runtime.
+  final PluginInvalidateThrottle invalidateThrottle;
 
   /// How long a generated event waits for company before one `evaluate`.
   static const Duration eventFlushDelay = Duration(milliseconds: 500);
@@ -188,7 +201,7 @@ class PluginWebClient implements PluginRenderer {
     required String baseUrl,
     required Directory storeRoot,
     required Set<String> grantedCapabilities,
-    String slot = 'chat.footer',
+    String slot = PluginSlotNames.sidebarFooter,
     Map<String, Object?> inputs = const <String, Object?>{},
     Duration timeout = const Duration(seconds: 10),
   }) async {
@@ -419,10 +432,14 @@ class PluginWebClient implements PluginRenderer {
 
   /// Delivers one generated event to **every live instance** of [pluginId].
   ///
-  /// False means there is no page to deliver to; the caller must not invent a
-  /// runtime just for an event. Each instance has its own queue: a side-panel
-  /// page and a footer page both subscribed to `generated` must both hear it.
-  bool deliverGenerated(
+  /// The future completes once every live page's batch carrying this event has
+  /// finished its `evaluate` (or failed trying), and resolves false when there
+  /// was no page to deliver to; the caller must not invent a runtime just for
+  /// an event. Each instance has its own queue: a side-panel page and a footer
+  /// page both subscribed to `generated` must both hear it. A caller that
+  /// re-renders a slot waits for this, so the new render sees what the page's
+  /// event handler just did.
+  Future<bool> deliverGenerated(
     String pluginId,
     PluginUsageEvent event, {
     required bool withContent,
@@ -430,29 +447,30 @@ class PluginWebClient implements PluginRenderer {
     final keys = _runtimes.keys
         .where((key) => key.pluginId == pluginId)
         .toList(growable: false);
-    if (keys.isEmpty) return false;
+    if (keys.isEmpty) return Future<bool>.value(false);
     var delivered = false;
+    final settled = <Future<void>>[];
     for (final key in keys) {
       if (!_pool.isLive(key) || !_runtimes.containsKey(key)) {
         _forgetInstance(key);
         continue;
       }
       delivered = true;
-      final queue = _eventQueues.putIfAbsent(
-        key,
-        () => <Map<String, Object?>>[],
-      );
+      final queue = _eventQueues.putIfAbsent(key, () => <_QueuedGenerated>[]);
       if (queue.length >= eventQueueLimit) {
-        queue.removeAt(0);
+        queue.removeAt(0).settle();
         _droppedEvents[key] = (_droppedEvents[key] ?? 0) + 1;
       }
-      queue.add(<String, Object?>{
+      final item = _QueuedGenerated(<String, Object?>{
         'event': 'generated',
         'payload': event.toPayload(withContent: withContent),
       });
+      queue.add(item);
+      settled.add(item.settled.future);
       _scheduleEventFlush(key);
     }
-    return delivered;
+    if (!delivered) return Future<bool>.value(false);
+    return Future.wait(settled).then((_) => true);
   }
 
   bool isLive(String pluginId) =>
@@ -490,9 +508,10 @@ class PluginWebClient implements PluginRenderer {
     queue.removeRange(0, take);
     final dropped = _droppedEvents.remove(key) ?? 0;
     final payload = jsonEncode(<String, Object?>{
-      'events': batch,
+      'events': [for (final item in batch) item.payload],
       'dropped': dropped,
     });
+    var stopped = false;
     try {
       await runtime.view
           .evaluate('__cuplivo.emitBatch(${jsonEncode(payload)});')
@@ -504,15 +523,26 @@ class PluginWebClient implements PluginRenderer {
       log?.call(key.pluginId, 'event delivery failed: $error');
       if (failures >= 2) {
         await stopInstance(key);
-        return;
+        stopped = true;
       }
     }
-    if (queue.isNotEmpty) _scheduleEventFlush(key);
+    // "Settled" is the evaluate finishing, not the event arriving at the host:
+    // the page's handlers have run by now (or the attempt failed), so a slot
+    // redrawn from the caller's await really sees the new state.
+    for (final item in batch) {
+      item.settle();
+    }
+    if (!stopped && queue.isNotEmpty) _scheduleEventFlush(key);
   }
 
   void _forgetInstance(PluginRuntimeKey key) {
     _runtimes.remove(key);
-    _eventQueues.remove(key);
+    final queue = _eventQueues.remove(key);
+    if (queue != null) {
+      for (final item in queue) {
+        item.settle();
+      }
+    }
     _eventTimers.remove(key)?.cancel();
     _droppedEvents.remove(key);
     _eventFailures.remove(key);
@@ -546,6 +576,11 @@ class PluginWebClient implements PluginRenderer {
       timer.cancel();
     }
     _eventTimers.clear();
+    for (final queue in _eventQueues.values) {
+      for (final item in queue) {
+        item.settle();
+      }
+    }
     _eventQueues.clear();
     _droppedEvents.clear();
     _eventFailures.clear();
@@ -556,7 +591,7 @@ class PluginWebClient implements PluginRenderer {
 
   final _runtimes = <PluginRuntimeKey, PluginWebRuntime>{};
   final _contexts = <PluginRuntimeKey, PluginPageContext>{};
-  final _eventQueues = <PluginRuntimeKey, List<Map<String, Object?>>>{};
+  final _eventQueues = <PluginRuntimeKey, List<_QueuedGenerated>>{};
   final _eventTimers = <PluginRuntimeKey, Timer>{};
   final _droppedEvents = <PluginRuntimeKey, int>{};
   final _eventFailures = <PluginRuntimeKey, int>{};
@@ -586,6 +621,10 @@ class PluginWebClient implements PluginRenderer {
           applyTheme: applyTheme == null
               ? null
               : (tokens) => applyTheme!(pluginId, tokens),
+          onInvalidate: invalidateSlot == null
+              ? null
+              : (slot) => invalidateSlot!(pluginId, slot),
+          invalidateThrottle: invalidateThrottle,
         ),
         view: view,
         timeout: timeout,
@@ -672,4 +711,17 @@ class PluginWebClient implements PluginRenderer {
 
   @visibleForTesting
   PluginWebRuntime? runtimeForKey(PluginRuntimeKey key) => _runtimes[key];
+}
+
+/// One queued `generated` event and the waiter that resolves once the page's
+/// batch has been evaluated.
+final class _QueuedGenerated {
+  _QueuedGenerated(this.payload);
+
+  final Map<String, Object?> payload;
+  final Completer<void> settled = Completer<void>();
+
+  void settle() {
+    if (!settled.isCompleted) settled.complete();
+  }
 }

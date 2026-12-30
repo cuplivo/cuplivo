@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../icons/lucide_adapter.dart';
 
 import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../intelligent_ui/catalog/ui_catalog.dart';
 import '../../intelligent_ui/runtime/ui_surface_controller.dart';
 import '../../intelligent_ui/runtime/ui_surface_state.dart';
@@ -28,7 +30,7 @@ class PluginSlotView extends StatefulWidget {
     super.key,
     required this.host,
     required this.pluginId,
-    this.slot = 'chat.footer',
+    this.slot = PluginSlotNames.sidebarFooter,
     this.onAsk,
     this.refreshSeconds,
     this.inputs = const <String, Object?>{},
@@ -75,10 +77,12 @@ class PluginSlotViewState extends State<PluginSlotView> {
   @override
   void didUpdateWidget(PluginSlotView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pluginId != widget.pluginId ||
+    final identityChanged =
+        oldWidget.pluginId != widget.pluginId ||
         oldWidget.slot != widget.slot ||
-        oldWidget.revision != widget.revision) {
-      reload();
+        !mapEquals(oldWidget.inputs, widget.inputs);
+    if (identityChanged || oldWidget.revision != widget.revision) {
+      reload(newSurface: identityChanged);
     }
     if (oldWidget.refreshSeconds != widget.refreshSeconds) {
       _armTimer();
@@ -106,9 +110,19 @@ class PluginSlotViewState extends State<PluginSlotView> {
   /// A refresh keeps the same controller: remounting would blank the slot to a
   /// spinner on every tick and reset the surface's inputs, which is exactly the
   /// state-carry rule R2c-A forbids for a slot that ever holds a switch.
-  Future<void> reload() async {
+  Future<void> reload({bool newSurface = false}) async {
     final epoch = ++_epoch;
-    final existing = _controller;
+    var existing = _controller;
+    if (newSurface) {
+      // A different conversation (or a different surface identity) is a new
+      // surface: the old tree must not show for even one frame under the new
+      // inputs, and the old controller's local state belongs to the old
+      // surface. The page itself is not reloaded; the next render asks it for
+      // the new inputs through the same runtime.
+      existing?.dispose();
+      _controller = null;
+      existing = null;
+    }
     if (existing == null) {
       setState(() {
         _loading = true;

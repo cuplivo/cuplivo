@@ -40,7 +40,7 @@ void main() {
         'capabilities': ['footer', 'storage'],
         'contributes': {
           'slots': [
-            {'slot': 'chat.footer'},
+            {'slot': 'sidebar.footer'},
           ],
         },
       }),
@@ -108,7 +108,7 @@ void main() {
         'capabilities': ['storage', 'footer'],
         'contributes': {
           'slots': [
-            {'slot': 'chat.footer'},
+            {'slot': 'sidebar.footer'},
           ],
         },
       }),

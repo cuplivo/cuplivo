@@ -529,7 +529,7 @@ class PluginDrafts {
         'contributes': {
           'slots': [
             {
-              'slot': 'chat.footer',
+              'slot': PluginSlotNames.sidebarFooter,
               'refresh': {'visibleEverySec': 60},
             },
           ],
@@ -540,7 +540,9 @@ class PluginDrafts {
   }
 
   static const String _footerEntry = r'''
-// One line in the chat footer. Replace the text with what the plugin shows.
+// One line at the bottom of the sidebar. Replace the text with what the plugin
+// shows. The slot's inputs carry conversationId/conversationTitle when a
+// conversation is open.
 async function render(slot, inputs) {
   var now = await cuplivo.clock();
   return [

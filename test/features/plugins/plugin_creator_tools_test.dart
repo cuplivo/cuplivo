@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:Cuplivo/core/models/assistant.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/logging/context_log_models.dart';
 import 'package:Cuplivo/features/home/services/local_tools_service.dart';
 import 'package:Cuplivo/features/plugins/creator/plugin_creator_prompt.dart';
@@ -142,14 +143,41 @@ void main() {
     expect(defaultPluginCreatorPrompt, contains('events.subscribe'));
     expect(defaultPluginCreatorPrompt, contains('chat.read'));
     expect(defaultPluginCreatorPrompt, isNot(contains('selection.actions')));
+    for (final slot in PluginSlotNames.sessionSlots) {
+      expect(
+        defaultPluginCreatorPrompt,
+        contains(slot),
+        reason: 'the prompt teaches the $slot surface',
+      );
+    }
+    expect(defaultPluginCreatorPrompt, contains('conversationId'));
+    expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.invalidate'));
+    expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.open_panel'));
+    expect(defaultPluginCreatorPrompt, isNot(contains('chat.footer')));
   });
 
   test('the prompt stays within a footer-sized budget', () {
-    // 4 584 chars today: the lifecycle bullet (how a plugin ages, and what to
+    // 4 891 chars today: the lifecycle bullet (how a plugin ages, and what to
     // repair after an update) is part of the prompt, not a second block. The
     // ceiling is a guard against quietly growing this into the GenUI skill
     // (~31 000 chars, seven times this), not a target to approach.
     expect(defaultPluginCreatorPrompt.length, lessThan(5000));
+  });
+
+  test('plugin_try offers exactly the three session slots', () {
+    final definition = pluginCreatorToolDefinitions().firstWhere(
+      (definition) =>
+          (definition['function']! as Map)['name'] ==
+          PluginCreatorToolNames.tryRun,
+    );
+    final parameters = (definition['function']! as Map)['parameters']! as Map;
+    final slot = (parameters['properties']! as Map)['slot']! as Map;
+    expect(slot['enum'], <String>[
+      'sidebar.footer',
+      'composer.header',
+      'composer.footer',
+    ]);
+    expect((slot['description'] as String), contains('composer.header'));
   });
 
   test('the prompt occupies its own context source', () {

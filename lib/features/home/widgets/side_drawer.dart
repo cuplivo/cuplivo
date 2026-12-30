@@ -1855,7 +1855,7 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                 // Plugin footers close the column, above whatever bar the
                 // platform builds: a slot that rides the bar would vanish on
                 // desktop, which builds none.
-                const PluginFooterSlot(),
+                if (!widget.desktopTopicsOnly) const PluginFooterSlot(),
                 footer,
               ],
             )
@@ -1911,7 +1911,9 @@ class _SideDrawerState extends State<SideDrawer> with TickerProviderStateMixin {
                   onOpen: _openSyncSettings,
                 ),
                 updateCard: const UpdateCard(desktop: false),
-                footer: _selectionMode ? footer : const PluginFooterSlot(),
+                footer: _selectionMode || widget.desktopTopicsOnly
+                    ? footer
+                    : const PluginFooterSlot(),
                 fade: !_selectionMode && !widget.embedded
                     ? IgnorePointer(
                         child: Container(

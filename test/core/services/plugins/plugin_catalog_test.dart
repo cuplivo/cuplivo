@@ -231,7 +231,7 @@ void main() {
     final manifest = await catalog.installBuiltin('cpl-hello');
     expect(manifest.id, 'cpl-hello');
     expect(manifest.displayName('zh'), '你好');
-    expect(manifest.slots.single.slot, 'chat.footer');
+    expect(manifest.slots.single.slot, 'sidebar.footer');
 
     final entry = await catalog.read('cpl-hello');
     expect(entry?.manifest, isNotNull);

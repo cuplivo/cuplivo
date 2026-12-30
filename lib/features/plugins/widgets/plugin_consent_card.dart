@@ -94,6 +94,10 @@ class PluginConsentCard extends StatelessWidget {
                 ],
               ),
             ),
+          if (capabilities.contains(PluginCapabilities.footer)) ...[
+            const SizedBox(height: 10),
+            Text(l10n.pluginConsentFooter, style: theme.textTheme.bodySmall),
+          ],
           if (capabilities.contains(PluginCapabilities.events) &&
               capabilities.contains(PluginCapabilities.usage)) ...[
             const SizedBox(height: 10),

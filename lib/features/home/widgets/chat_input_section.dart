@@ -25,6 +25,7 @@ import '../../../core/providers/quick_phrase_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../../core/services/skills/skills_service.dart';
 import '../../../features/workspace/widgets/environment/environment_status_chip.dart';
 import '../../../features/workspace/workspace_navigation.dart';
@@ -32,6 +33,7 @@ import '../../../theme/design_tokens.dart';
 import 'chat_input_bar.dart';
 import 'model_icon.dart';
 import '../../chat/widgets/context_operations_panel.dart';
+import '../../plugins/widgets/plugin_footer_slot.dart';
 import '../../../core/models/group_chat.dart';
 import '../../group_chat/models/group_quick_entries.dart';
 import '../../group_chat/widgets/group_member_cluster.dart';
@@ -431,6 +433,10 @@ class ChatInputSection extends StatelessWidget {
       backgroundImageActive: backgroundImageActive,
       inputBackgroundOpacityLight: settings.chatInputBackgroundOpacityLight,
       inputBackgroundOpacityDark: settings.chatInputBackgroundOpacityDark,
+      footer: const PluginFooterSlot(
+        slot: PluginSlotNames.composerFooter,
+        padding: EdgeInsets.zero,
+      ),
     );
 
     final showTask = conversationId != null && onContextOperations != null;
@@ -456,6 +462,15 @@ class ChatInputSection extends StatelessWidget {
               onTap: () => WorkspaceNavigation.openEnvironmentPage(context),
             ),
           ),
+        const PluginFooterSlot(
+          slot: PluginSlotNames.composerHeader,
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.xxs,
+            AppSpacing.sm,
+            0,
+          ),
+        ),
         Flexible(child: bar),
       ],
     );

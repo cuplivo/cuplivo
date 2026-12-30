@@ -49,8 +49,9 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
             'type': 'string',
             'enum': <String>['footer', 'panel'],
             'description':
-                'For a new plugin only. footer: one line under a chat. panel: '
-                'a page the user opens from Settings.',
+                'For a new plugin only. footer: one line at the bottom of the '
+                'sidebar (slot sidebar.footer). panel: a page the user opens '
+                'from Settings.',
           },
           'id': <String, dynamic>{
             'type': 'string',
@@ -86,12 +87,23 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
           },
           'slot': <String, dynamic>{
             'type': 'string',
-            'enum': <String>['chat.footer'],
-            'description': 'Which slot to draw. Only chat.footer exists.',
+            'enum': <String>[
+              'sidebar.footer',
+              'composer.header',
+              'composer.footer',
+            ],
+            'description':
+                'Which session slot to draw: sidebar.footer (bottom of the '
+                'sidebar), composer.header (above the input) or composer.footer '
+                '(below it). Defaults to sidebar.footer.',
           },
           'inputs': <String, dynamic>{
             'type': 'object',
-            'description': 'Values the slot passes to render(). Optional.',
+            'description':
+                'Values the slot passes to render(). Optional. For a session '
+                'slot pass conversationId and conversationTitle to preview the '
+                'with-conversation shape; omit them to preview the no-session '
+                'shape.',
           },
         },
         'required': <String>['draftId'],

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _TextRenderer implements PluginRenderer {
   int calls = 0;
+  final List<Map<String, Object?>> received = <Map<String, Object?>>[];
 
   @override
   Future<String> render(
@@ -15,6 +16,7 @@ class _TextRenderer implements PluginRenderer {
     Map<String, Object?> inputs = const <String, Object?>{},
   }) async {
     calls++;
+    received.add(Map<String, Object?>.of(inputs));
     return '''
 ui 1 catalog "kelivo.native/1"
 root = Text(text="$pluginId")
@@ -111,5 +113,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 10));
     expect(renderer.calls, 2);
+  });
+
+  testWidgets('the strip hands every contributor the slot inputs', (
+    tester,
+  ) async {
+    final renderer = _TextRenderer();
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: renderer,
+          pluginIds: const ['cpl-a', 'cpl-b'],
+          inputs: const <String, Object?>{
+            'conversationId': 'conv-1',
+            'conversationTitle': 'Title',
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(renderer.received, hasLength(2));
+    for (final inputs in renderer.received) {
+      expect(inputs['conversationId'], 'conv-1');
+      expect(inputs['conversationTitle'], 'Title');
+    }
   });
 }

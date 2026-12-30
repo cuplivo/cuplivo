@@ -23492,7 +23492,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pluginCapTools => '모델에 도구 제공';
 
   @override
-  String get pluginCapFooter => '바닥글에 표시';
+  String get pluginCapFooter => '사이드바 하단, 입력창 위 또는 아래에 표시';
 
   @override
   String get pluginCapPanel => '자체 패널 사용';
@@ -23657,6 +23657,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       '채팅 읽기 권한도 있으므로 이번 사용자 메시지와 응답 본문도 함께 받습니다.';
+
+  @override
+  String get pluginConsentFooter =>
+      '사이드바 하단, 입력창 위 또는 아래에 나타날 수 있으며 현재 대화의 id와 제목을 받습니다. 메시지 본문은 받지 않습니다.';
 
   @override
   String get recycleBinKindPlugin => '플러그인';

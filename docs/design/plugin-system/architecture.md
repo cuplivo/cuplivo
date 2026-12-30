@@ -81,11 +81,10 @@
 
 | 槽位 | 返回 | 锚点现状 | 谁要它 |
 | --- | --- | --- | --- |
-| `chat.footer` | GenUI 源 | **不存在**，要新建并并进输入框测量 | cpl-token-ratio |
+| `sidebar.footer` / `composer.header` / `composer.footer` | GenUI 源 | 侧栏底部；输入框上/下（后两者共用输入框测量子树） | cpl-token-ratio |
 | `chat.message.actions` | 动作列表 | 两套字面量 sheet + 封闭枚举 | cpl-reading-mode |
 | `selection.actions` | 动作列表 | `AppSelectionArea` 四份平台按钮表 | cpl-new-words |
 | `composer.actions` | 动作列表 | `_buildResponsiveLeftActions` 的 `_OverflowAction` 列表 | cpl-qqbot |
-| `sidebar.footer` | GenUI 源 | 侧栏底部 `Row` 字面量 | cpl-token-ratio（可选位置） |
 | `settings.section` | GenUI 源 | 一个设置页要 4–6 处登记 | 全部 |
 | `panel.page` | GenUI 源 / Web 页 | 试验分支已有独立面板页 | cpl-new-words、cpl-personal-track |
 | `workspace` | WebView | 试验分支已有隔离 WebView | cpl-personal-track、cpl-mini-phone |
@@ -138,7 +137,7 @@
 | 阶段 | 交付 | 判据 |
 | --- | --- | --- |
 | P0 继承 | 把试验分支的 manifest / store / runtime / tools / 内核构建配方移植过来并按职责拆分 | 现有插件测试全绿；宿主里没有任何插件 id；`lua.wasm` 可重编 |
-| P1 槽位 | 槽位契约 + `chat.footer` + 设置→插件列表 + 安装授权 | cpl-token-ratio 真机可用，页脚不出布局错 |
+| P1 槽位 | 槽位契约 + `sidebar.footer` / `composer.header` / `composer.footer` + 设置→插件列表 + 安装授权 | cpl-token-ratio 真机可用，页脚不出布局错 |
 | P2 动作与工具 | 消息/选中/输入框动作槽位 + 工具审批 + 提示词 | cpl-new-words、cpl-reading-mode |
 | P3 面与事件 | `panel.page`、`workspace`、`chat.webview`、事件、通知 | cpl-personal-track、cpl-mini-phone、cpl-chinese-checkers、cpl-qqbot |
 | P4 主题与同步 | `theme.tokens`、cpl-abyss、同步 family | 9 个样例可装 |

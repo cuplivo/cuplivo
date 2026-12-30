@@ -1,0 +1,52 @@
+# #1187 · A — Three conversation slots and the author API around them
+
+**Decision.** The accepted plan is A (`chat-slots.md`): `sidebar.footer`,
+`composer.header` (above the input) and `composer.footer` (below it). The old
+`chat.footer` name is removed — it never described the sidebar position it
+occupied; the eleven-slot vocabulary keeps its size.
+
+**What a session slot receives.** While a conversation is on screen:
+
+```json
+{"conversationId": "c-…", "conversationTitle": "…"}
+```
+
+With no conversation both keys are omitted, not empty strings. These inputs are
+not added to `cuplivo.context()`; the default/footer runtime keeps `{}` there.
+`conversationId` is the same id as `generated.conversation.id` and the plugin
+ledger's `conversation`, drafts and temporary conversations included. `title`
+is a label; message bodies stay behind `chat.read`.
+
+**Rendering rules.** A conversation switch (or a title/inputs change) is a new
+surface: the old GenUI tree is hidden at once, the old controller is disposed
+and late answers are dropped by epoch. A same-conversation revision, timer or
+generated-event refresh keeps the controller and its local input state (R2c
+carry). The runtime key stays the default one; no WebView is rebuilt per
+conversation. The three slots share the plugin's default runtime.
+
+**Event order.** The host writes the plugin ledger, queues the generated event
+for every live page, and bumps `generatedRevision` / notifies slots only after
+all those pages' batch `evaluate` calls settle (success or failure). No live
+runtime means no new runtime, no replay and no bump. This fixes the duplicate
+count in `cpl-token-ratio`: its ledger summary already includes the round before
+the event is delivered, so the footer now renders after the event handler ran.
+
+**Author API.** `cuplivo.ui.invalidate(slot)` uses the existing `ui` channel
+and the `footer` capability. The slot must be in `manifest.contributes.slots`
+(otherwise refused); the same plugin+slot is throttled to one mark per 2 s and
+a throttled call resolves `false` (still `ok: true`). It marks dirty only and
+the host redraws that plugin's contribution on the next frame — no document
+reload, no WebView rebuild, no cross-conversation carry. `cuplivo.ui.open_panel()`
+is exposed beside it; the shim version is 5.
+
+**Capability.** Contributing to any of the three slots requires `footer`
+(which already requires `storage`). The consent card and the `footer` label now
+say the plugin can appear in those slots and see the current conversation's id
+and title. No `chat.read` widening and no eighteenth capability: the set stays
+at 17.
+
+**Not in this round.** No `conversation.changed` event; no message count, usage
+or message body in inputs; no runtime per conversation; no schema or sync
+protocol change; the right-hand topics drawer does not mount the footer a
+second time. `composer.*` and `sidebar.footer` keep the ≈44 px inline budget
+(documented, not validated).

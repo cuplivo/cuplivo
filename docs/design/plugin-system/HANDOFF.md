@@ -77,7 +77,7 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
    开关那四段（它们是真的），删掉"同一份 34:30"这句验收——那是假的。
 2. **新增 A11a / A11b / A11c**（内容见 §6，直接抄）。
 3. **D1 关闭**：六个样例全部交付，各自由 `plugin_builtin_samples_test` 守着。版本清单：
-   `cpl-hello 0.1.0`、`cpl-token-ratio 0.2.7`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、
+   `cpl-hello 0.1.1`、`cpl-token-ratio 0.2.8`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、
    `cpl-mini-phone 0.1.1`、`cpl-othello 0.1.1`。
 4. **新增 D9**：把 `feat/plugin` 重放到 6.2.0（master 已前进两个提交），验收=全闸口在原范围上绿。
 5. **新增 A19**：`docs/flaky-tests.md` §5 那一类里的 `desktop_process_runtime_test` 300 ms 判据，

@@ -8,7 +8,7 @@
 
 | 形状 | 插件交回 | 宿主怎么用 | 用在哪些槽位 |
 | --- | --- | --- | --- |
-| `ui` | 一段 GenUI 源（首行 `ui 1 catalog "kelivo.native/1"`） | `UiStreamParser` → 校验 → `GenUiSurface` | 页脚、侧栏、面板、设置区、输入框上方 |
+| `ui` | 一段 GenUI 源（首行 `ui 1 catalog "kelivo.native/1"`） | `UiStreamParser` → 校验 → `GenUiSurface` | 侧栏底部、输入框上方/下方、面板、设置区 |
 | `actions` | `[{id, title, icon?}]`，最多 8 条 | 宿主画自己的菜单项/按钮，点击回插件 | 消息更多、选中文本、输入框工具条 |
 | `web` | 一段 `kelivo-web` 文档（首行 JSON 元数据 + HTML） | 现有 `srcdoc` 沙箱 iframe（CSP `default-src 'none'`） | 会话内嵌面、独立 WebView 页 |
 
@@ -18,8 +18,9 @@
 
 | 槽位 | 形状 | 今天的锚点 | 宿主侧代价 |
 | --- | --- | --- | --- |
-| `chat.footer` | ui | **不存在** | 新建：`ChatInputOverlayLayout` 加 `footer`，且并进 `inputBarHeight` 测量，否则最后一条消息被压住 |
-| `composer.header` | ui | 输入框上方无锚点 | 与 footer 共用同一个测量子树，二者不能各算各的 |
+| `sidebar.footer` | ui | 主侧栏底部（右侧话题栏不重复挂） | 沿用 `PluginFooterSlot`；会话槽位要 `footer` 能力 |
+| `composer.header` | ui | 输入框上方无锚点 | 插在 `ChatInputSection` 的 `Column`、`ChatInputBar` 之前，并入 `inputBarHeight` 测量 |
+| `composer.footer` | ui | 输入框下方无锚点 | `ChatInputBar` 的可选 footer，画在其 `SafeArea` 内 `Column` 末尾 |
 | `chat.message.actions` | actions | 消息「更多」两套字面量（桌面 sheet / 移动 sheet）+ 封闭枚举 | 引入 `MessageActionSpec` 列表、删枚举；四处联动 |
 | `selection.actions` | actions | `AppSelectionArea` 一个方法、四份平台按钮表 | `SelectionSession` 加 `actions`；一处改、17 个可选面受益 |
 | `composer.actions` | actions | `_buildResponsiveLeftActions` 的 `_OverflowAction` 列表 | 追加到列表即可，溢出菜单免费 |
@@ -51,7 +52,7 @@ GenUI 的组件不全是一个高度。量了一下（`AppSpacing.sm = 12`、`xx
 
 所以：
 
-- **`chat.footer` / `composer.header` 的预算 ≈44 px**：只能用行内组件
+- **`sidebar.footer` / `composer.header` / `composer.footer` 的预算 ≈44 px**：只能用行内组件
   （`Text` / `Badge` / `Progress` / `Divider` / `Markdown`）。
   插件在这里放 `Metric` 会立刻撑成 76 px，把消息区压掉两行。
 - **`panel.page` / `settings.section` 用全套**：卡片、图表、表格、表单都在这里。
@@ -72,7 +73,10 @@ GenUI 的组件不全是一个高度。量了一下（`AppSpacing.sm = 12`、`xx
 ## 5. 失效与交互：推，不轮询
 
 - 宿主在"槽位该出现时"问一次；之后只有两种情况重问：
-  插件自己 `cuplivo.ui.invalidate("chat.footer")`，或宿主事件（切会话、发消息）触发。
+  插件自己 `cuplivo.ui.invalidate("sidebar.footer")`（或另外两个会话槽位），或宿主事件
+  （切会话、生成完成）触发。切会话是**新 surface**（旧树隐藏、controller 替换、迟到响应丢弃）；
+  同一会话的刷新保留 controller 与输入状态。`invalidate` 只标脏、同插件同槽位 ≥2 s 节流，
+  且 slot 必须在 `manifest.contributes.slots` 中。详见 [`../chat-slots.md`](../chat-slots.md)。
 - **没有定时轮询**：DSH 那类"每个槽位各自轮询宿主状态"的坑在结构上不存在。
 - 点按钮 → GenUI 现有的 `Ask(text, context)` → 宿主转成 `action.invoke{slot, id, context, inputs}` 回插件。
 - 输入控件：本地状态，值随下一次 `Ask` 一起交回（`read.inputs`）；
@@ -86,7 +90,7 @@ GenUI 的组件不全是一个高度。量了一下（`AppSpacing.sm = 12`、`xx
 | 改造 | 会碰到的既有代码 | 阶段 |
 | --- | --- | --- |
 | `SettingsSectionSpec` | 设置页两棵树 + 搜索索引 + 搜索跳转 | P1 |
-| `chat.footer` + `composer.header` | 布局测量 | P1 |
+| `sidebar.footer` / `composer.header` / `composer.footer` | 布局测量（后两者同一子树） | P1 |
 | `LocalTool` 注册表 + 统一分发 | 500 行 `if` 链、权限门、两个工具开关 UI | P2 |
 | `MessageActionSpec` | 消息按钮条、两套 sheet、枚举、24 个回调之一 | P2 |
 | `SelectionActionSpec` | `AppSelectionArea` 四份按钮表 | P2 |
@@ -102,5 +106,5 @@ GenUI 的组件不全是一个高度。量了一下（`AppSpacing.sm = 12`、`xx
 这 11 个槽位、三种返回形状、推送式失效，可不可以就这样冻结？
 特别确认两点：
 
-- `chat.footer` 与 `composer.header` 共用一个测量子树（两个槽位、一处布局改动）；
+- `composer.header` 与 `composer.footer` 共用输入栏的测量子树（`sidebar.footer` 走侧栏自己的列）；
 - v1 冻结 11 个，其余入口等有真实插件要再开口子。

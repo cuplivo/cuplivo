@@ -29,7 +29,7 @@
 {
   "contributes": {
     "slots": [
-      {"slot": "chat.footer", "refresh": {"onOpen": true, "visibleEverySec": 60}},
+      {"slot": "sidebar.footer", "refresh": {"onOpen": true, "visibleEverySec": 60}},
       {"slot": "selection.actions", "actions": [
         {"id": "lookup", "title": {"zh": "查词"}, "icon": "book.svg"}
       ]},

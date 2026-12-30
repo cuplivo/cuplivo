@@ -149,7 +149,8 @@
 - **现状**：内置样例只有 `cpl-hello` 与 `cpl-token-ratio`（后者是完整的用量统计：
   ledger + footer + WebView 面板）。
 - **为什么没做**：每个样例都要先开一轮 UI 过目（用户要求），而它们的槽位
-  （`selection.actions`、`chat.webview`、`theme.tokens`、`workspace`）目前**只有 `chat.footer`
+  （`selection.actions`、`chat.webview`、`theme.tokens`、`workspace`）目前**只有会话槽位
+  `sidebar.footer` / `composer.header` / `composer.footer`
   与面板被挂进界面**——样例做出来会渲染不到任何地方。
 - **先决条件**：把对应槽位挂进宿主界面（这是"槽位契约"那半边的活），样例才有意义。
 

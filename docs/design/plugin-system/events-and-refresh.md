@@ -49,15 +49,20 @@
 
 ## 4. 刷新：插件说"该重画了"
 
-```lua
-cuplivo.ui.invalidate("chat.footer")   -- 只是标记，不触发渲染
+```js
+await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲染
 ```
 
 宿主收到后**不立刻重算**，而是标记该槽位为脏，在下一帧按节流合并：
 
 - 同一插件的同一槽位，**≥2 s** 才重算一次；
+- `slot` 必须在该插件的 `manifest.contributes.slots` 中，否则拒绝；`ui` 通道需要 `footer` 能力；
 - 同时有事件要投递时，合并成一次 dispatch（`op: 'slot.render'` + `events`）；
 - 槽位不可见（不在屏幕上、或所在页被关掉）时**不重算**，只保留脏标记。
+
+实现口径（#1187）：`invalidate` 只 bump 该插件+槽位的 revision，对应 `PluginSlotView` 在下一帧
+重问一次 `render()`；不重载文档、不重建 WebView。`generated` 事件则要等批次 `evaluate`
+真正结束（成功或失败）后才 bump 全局 revision 并通知槽位。
 
 这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合并、按可见性裁剪**。
 

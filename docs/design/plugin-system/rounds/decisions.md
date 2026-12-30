@@ -52,6 +52,7 @@
 | I-1167 | 被覆盖的插件旧副本去哪 | **A｜并入回收站**为一条 `pluginFolder` 条目，退役 `<plugins>/.trash/` 与「最近五次」 | `plugin_catalog.dart` 的 `_preserveCode`、`plugin_folder_policy.dart`、`recycle_service.dart`；`rounds/i1167-a-unify-into-bin.md` |
 | I-1168 | 插件文件夹被删，同步为何不跟着删 | **B｜让「缺席」可读**：停掉行 digest 的抖动、两份清单一致才推进 checkpoint、`deleteBusinessRow` 补插件分支、blob 落地后重载页面 | `plugin_provider.dart`、`sync_engine.dart`、`main.dart` 的 reloader；`rounds/i1168-b-absence-readable.md` |
 | I-1172 | 改一个已安装插件从哪儿开始 | **A｜从已装副本起草**（`plugin_new {from}`）：改草稿不审批，`plugin_try` 试跑，一次 `plugin_install` 重设基线 | `plugin_drafts.dart` 的 `seedFromInstalled`；`creator-tools.md` §4；`rounds/i1172-a-redraft.md` |
+| #1187 | 会话槽位的命名、上下文与刷新 | **A｜侧栏底 + 输入框上/下**：三处会话槽位；`footer` 能力门；inputs 带当前会话 id/标题；切会话为新 surface；生成事件 evaluate 后才 bump；`cuplivo.ui.invalidate` 只标脏 | `chat-slots.md`；`rounds/i1187-conversation-slots.md`；`PluginSlotView/Strip/FooterSlot`；`PluginProvider/PluginWebClient`；ARB 文案 |
 | Device-Name | 局域网配对里那台设备叫什么 | **A′｜本机取真名，hello 镜像给对端**（判 revise 后选定）：不做改名入口，对端名字用已有的重命名 | `sync_device_name.dart`、`sync_identity.dart` 的 heal、`sync_engine.dart` 的 `_refreshPeerName`；`design/device-name/` |
 | Sync-Provider | provider 行的冲突，以及「被拒也算收下」 | **待定**：普查后重开（把本机运行状态搬出这一行 vs 按字段三方合并），用户「之后再考虑」 | `design/sync-provider-merge/` 的 a/b/b2/b3/b4 |
 
@@ -284,6 +285,10 @@ Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前�
 ## 轮 U-Footer｜常驻 footer 放侧栏底部
 
 原定在输入框上方（U3-A），改为**助手/话题栏底部**，两行：
+
+> #1187 方案 A 之后：三处分别是侧栏底部（`sidebar.footer`）、输入框上方
+> （`composer.header`）与输入框下方（`composer.footer`）；本轮的侧栏底部形态与
+> 两行内容仍是 `sidebar.footer` 的默认样例，U3 的“二选一”作废。
 
 ```
 今日 16.2M tokens
@@ -892,3 +897,33 @@ macOS/iOS 每插件端口 + `incognito` 的 `WKWebsiteDataStore.nonPersistent()`
 **将来**：真有插件需要安全上下文 API 再重开；首选 G-B（asset loader / `WebViewAssetLoader`，
 不开 socket）或更小的方案；Windows 插件 WebView2 profile 隔离也仍是记录在案的后续项。
 
+## #1187｜会话槽位与作者 API（2026-12-31，方案 A）
+
+**结论**：接受方案 A（`chat-slots.md`）。`sidebar.footer` / `composer.header` /
+`composer.footer` 三个会话槽位替代只出现在侧栏的 `chat.footer`；11 个槽位名数量不变。
+后两者挂在 `inputBarKey` 的测量子树里（输入栏上/下），选择模式自然隐藏。
+
+**契约**：有当前会话时 `render(slot, inputs)` 收到 `{conversationId,
+conversationTitle}`，无会话时省略两键；不写进 `cuplivo.context()`，default
+runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树立即隐藏、controller
+替换、迟到响应按 epoch 丢弃）；同一会话的 revision/定时/事件刷新保留 controller
+与输入状态。runtime key 保持 default，不按会话重建 WebView。贡献这三个槽位要求
+`footer`（既有规则同时要求 `storage`）；`chat.read` 不扩，能力仍是 17 个。
+
+**事件时序**：生成事件先写账本，再送进每个 live 页面；该插件所有 live 页面的批次
+`evaluate` 真正结束后才 bump `generatedRevision` 并通知槽位；没有 live runtime 不
+新建页面、不补发、不 bump。`cpl-token-ratio` 的 summary 在事件送达前已包含本轮，
+所以其 footer 现在在事件处理器运行后重画，不再重复计数（见 `rounds/i1187-conversation-slots.md`）。
+
+**作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
+必须在 `manifest.contributes.slots`，否则拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
+`ok:true,result:false`；只标脏，下一帧只重渲染该插件在该槽位的 surface，不重载文档、
+不重建 WebView。同通道暴露 `cuplivo.ui.open_panel()`；shim 版本 5。
+
+**作者工具与文档**：`plugin_try` 的 enum/白名单/默认槽位、footer 草稿模板、creator
+prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`，更新
+`CONTEXT.md`、`r5`/`r45` 槽位表、`events-and-refresh.md` 与 consent 文案（7 份 ARB）。
+内置样例 `cpl-hello` 0.1.1、`cpl-token-ratio` 0.2.8 迁到 `sidebar.footer`。
+
+**不在本轮**：`conversation.changed` 事件、向 inputs 加消息条数/用量/正文、按会话建
+runtime、数据库 schema 或同步协议改动、右侧话题栏重复挂 footer。

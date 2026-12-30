@@ -14,7 +14,7 @@ backgroundIntervalSeconds / http / tools / settings`，以及安装时一次的�
 ```json
 "contributes": {
   "slots": [
-    { "slot": "chat.footer", "refresh": { "visibleEverySec": 60 } },
+    { "slot": "sidebar.footer", "refresh": { "visibleEverySec": 60 } },
     { "slot": "selection.actions", "actions": [{ "id": "lookup", "title": {"zh": "查词"}, "icon": "book" }] },
     { "slot": "panel.page", "title": { "zh": "生词本" } }
   ]
@@ -45,11 +45,11 @@ backgroundIntervalSeconds / http / tools / settings`，以及安装时一次的�
 
 | 槽位 | 形状 | 锚点现状 |
 | --- | --- | --- |
-| `chat.footer` / `composer.header` | GenUI 源 | **不存在**，新建并共用一个测量子树 |
+| `sidebar.footer` / `composer.header` / `composer.footer` | GenUI 源 | 侧栏底部、输入框上方/下方（后两者共用一个测量子树）；三者都要求 `footer` 能力 |
 | `chat.message.actions` | 动作列表 | 两套字面量 sheet + 封闭枚举 |
 | `selection.actions` | 动作列表 | `AppSelectionArea` 四份平台按钮表 |
 | `composer.actions` | 动作列表 | `_buildResponsiveLeftActions` 已有列表 |
-| `sidebar.header` / `sidebar.footer` | GenUI 源或动作 | 侧栏两处 `Column` 字面量 |
+| `sidebar.header` | GenUI 源或动作 | 侧栏 `Column` 字面量 |
 | `settings.section` | GenUI 源 | 一个设置页要 4–6 处登记 |
 | `panel.page` | GenUI 源 / Web 页 | 试验分支已有面板页 |
 | `workspace` | Web 页 | 试验分支已有隔离 WebView |
@@ -59,7 +59,8 @@ backgroundIntervalSeconds / http / tools / settings`，以及安装时一次的�
 **高度预算是硬的**（读代码算的）：`Text`≈23、`Badge`≈24、`Progress`≈28，
 而 `Metric` 是卡片 **≈76**。所以页脚只能用行内组件；这条靠文档与安装卡预览，不靠校验强制。
 
-失效是**推**不是轮询：`invalidate` 打脏标记，宿主按可见性裁剪、同槽位 ≥2 s 才重算。
+失效是**推**不是轮询：`invalidate` 打脏标记，宿主按可见性裁剪、同插件同槽位 ≥2 s 才重算；
+会话槽位见 [`../chat-slots.md`](../chat-slots.md)。
 
 ## 三、要你点头的两件事
 

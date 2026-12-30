@@ -8,6 +8,12 @@ license. The root `pubspec.yaml` selects this package for Windows only.
   and scroll position survive. Reattaching a keep-alive view also reuses that
   window; callbacks belonging to the retired texture wrapper are cleared.
 - `getTitle` reads the document title instead of its URL.
+- A Windows trackpad pan forwards only its dominant wheel axis, in wheel sign
+  convention, scaled to 0.75. Sending both axes (horizontal first) leaves
+  vertical scrolling dead in WebView2; mouse-wheel scrolling is unchanged.
+- Scroll diagnostics are always on: each trackpad gesture prints one summary
+  line, and `<temp>\cuplivo_webview_scroll_probe.log` records the WebView host
+  state and `SendMouseInput` failures.
 - `snapshotWidth` bounds encoded physical pixels on Windows. CDP captures the
   current visual viewport with a scale adjusted for monitor DPI and page zoom,
   before encoding; it does not resize or reload the webpage. The asynchronous

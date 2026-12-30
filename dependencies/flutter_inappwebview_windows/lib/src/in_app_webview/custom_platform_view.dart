@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/gestures.dart';
@@ -48,6 +49,10 @@ const Map<String, SystemMouseCursor> _cursors = {
 
 SystemMouseCursor _getCursorByName(String name) =>
     _cursors[name] ?? SystemMouseCursors.basic;
+
+// Native scroll deltas are multiplied by 6; this trims two-finger pan speed
+// without touching mouse-wheel speed.
+const double _panZoomWheelScale = 0.75;
 
 /// Pointer button type
 // Order must match InAppWebViewPointerEventKind (see in_app_webview.h)
@@ -143,6 +148,13 @@ class CustomPlatformViewController
     _methodChannel.setMethodCallHandler((call) {
       throw MissingPluginException('Unknown method ${call.method}');
     });
+
+    unawaited(
+      _methodChannel.invokeMethod<void>('setScrollProbe', <String, dynamic>{
+        'path': '${Directory.systemTemp.path}${Platform.pathSeparator}'
+            'cuplivo_webview_scroll_probe.log',
+      }),
+    );
 
     value = value.copyWith(isInitialized: true);
 
@@ -262,6 +274,10 @@ class CustomPlatformView extends StatefulWidget {
 class _CustomPlatformViewState extends State<CustomPlatformView> {
   final GlobalKey _key = GlobalKey();
   final _downButtons = <int, PointerButton>{};
+
+  int _panZoomUpdates = 0;
+  double _panZoomDx = 0;
+  double _panZoomDy = 0;
 
   PointerDeviceKind _pointerKind = PointerDeviceKind.unknown;
 
@@ -396,9 +412,31 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
                             -signal.scrollDelta.dx, -signal.scrollDelta.dy);
                       }
                     },
+                    onPointerPanZoomStart: (ev) {
+                      _panZoomUpdates = 0;
+                      _panZoomDx = 0;
+                      _panZoomDy = 0;
+                    },
                     onPointerPanZoomUpdate: (ev) {
-                      _controller._setScrollDelta(
-                          ev.panDelta.dx, ev.panDelta.dy);
+                      // One axis, in wheel sign convention: forwarding both
+                      // axes (horizontal first) leaves WebView2 stuck.
+                      final horizontal =
+                          ev.panDelta.dx.abs() > ev.panDelta.dy.abs();
+                      final dx = horizontal
+                          ? -ev.panDelta.dx * _panZoomWheelScale
+                          : 0.0;
+                      final dy = horizontal
+                          ? 0.0
+                          : ev.panDelta.dy * _panZoomWheelScale;
+                      _panZoomUpdates++;
+                      _panZoomDx += dx;
+                      _panZoomDy += dy;
+                      _controller._setScrollDelta(dx, dy);
+                    },
+                    onPointerPanZoomEnd: (ev) {
+                      debugPrint('[webview-scroll] panZoom '
+                          'updates=$_panZoomUpdates '
+                          'total=($_panZoomDx, $_panZoomDy)');
                     },
                     child: MouseRegion(
                         cursor: _cursor,

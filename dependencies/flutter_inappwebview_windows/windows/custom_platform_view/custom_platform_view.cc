@@ -21,6 +21,7 @@ namespace flutter_inappwebview_plugin
   constexpr auto kMethodSetPointerUpdate = "setPointerUpdate";
   constexpr auto kMethodSetPointerButton = "setPointerButton";
   constexpr auto kMethodSetScrollDelta = "setScrollDelta";
+  constexpr auto kMethodSetScrollProbe = "setScrollProbe";
   constexpr auto kMethodSetFpsLimit = "setFpsLimit";
 
   constexpr auto kEventType = "type";
@@ -284,6 +285,22 @@ namespace flutter_inappwebview_plugin
       if (delta && view) {
         view->setScrollDelta(delta->first, delta->second);
         return result->Success();
+      }
+      return result->Error(kErrorInvalidArgs);
+    }
+
+    // setScrollProbe: {"path": string}
+    if (method_name.compare(kMethodSetScrollProbe) == 0) {
+      const auto* map =
+        std::get_if<flutter::EncodableMap>(method_call.arguments());
+      if (map && view) {
+        const auto path = map->find(flutter::EncodableValue("path"));
+        const auto pathValue = path != map->end()
+          ? std::get_if<std::string>(&path->second) : nullptr;
+        if (pathValue) {
+          view->setScrollProbe(*pathValue);
+          return result->Success();
+        }
       }
       return result->Error(kErrorInvalidArgs);
     }

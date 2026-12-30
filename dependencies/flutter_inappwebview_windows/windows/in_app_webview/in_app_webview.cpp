@@ -2,6 +2,7 @@
 #include <cmath>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <nlohmann/json.hpp>
 #include <Shlwapi.h>
 #include <wil/wrl.h>
@@ -25,6 +26,20 @@
 namespace flutter_inappwebview_plugin
 {
   using namespace Microsoft::WRL;
+
+  // Scroll diagnostics: Dart opens this file on startup and it records the
+  // WebView host state plus SendMouseInput failures.
+  namespace {
+    std::ofstream scrollProbeFile;
+
+    void scrollProbeLog(const std::string& message)
+    {
+      if (!scrollProbeFile.is_open()) {
+        return;
+      }
+      scrollProbeFile << message << std::endl;
+    }
+  }
 
   // Bound memory/encoding work to one capture per view, including requests
   // from both the visible controller and background agent.
@@ -1868,15 +1883,22 @@ namespace flutter_inappwebview_plugin
 
     auto offset = static_cast<short>(delta * kScrollMultiplier);
 
+    HRESULT result;
     if (horizontal) {
-      webViewCompositionController->SendMouseInput(
+      result = webViewCompositionController->SendMouseInput(
         COREWEBVIEW2_MOUSE_EVENT_KIND_HORIZONTAL_WHEEL, virtualKeys_.state(),
         offset, lastCursorPos_);
     }
     else {
-      webViewCompositionController->SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND_WHEEL,
+      result = webViewCompositionController->SendMouseInput(COREWEBVIEW2_MOUSE_EVENT_KIND_WHEEL,
         virtualKeys_.state(), offset,
         lastCursorPos_);
+    }
+    if (FAILED(result)) {
+      scrollProbeLog("SendMouseInput failed hr=" +
+        std::to_string(static_cast<long>(result)) +
+        " horizontal=" + (horizontal ? "1" : "0") +
+        " offset=" + std::to_string(static_cast<int>(offset)));
     }
   }
 
@@ -1892,6 +1914,23 @@ namespace flutter_inappwebview_plugin
     if (delta_y != 0.0) {
       sendScroll(delta_y, false);
     }
+  }
+
+  void InAppWebView::setScrollProbe(const std::string& path)
+  {
+    if (!scrollProbeFile.is_open() && !path.empty()) {
+      scrollProbeFile.open(path, std::ios::out | std::ios::app);
+    }
+
+    HWND host = nullptr;
+    if (webViewController) {
+      webViewController->get_ParentWindow(&host);
+    }
+    const bool hostIsChild = host &&
+      (GetWindowLongPtrW(host, GWL_STYLE) & WS_CHILD) != 0;
+    scrollProbeLog(std::string("host=") + (host ? "yes" : "no") +
+      " visible=" + (host && IsWindowVisible(host) ? "yes" : "no") +
+      " isChild=" + (hostIsChild ? "yes" : "no"));
   }
 
   bool InAppWebView::createSurface(const HWND parentWindow,

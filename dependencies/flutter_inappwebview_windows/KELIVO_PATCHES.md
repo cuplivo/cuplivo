@@ -8,6 +8,14 @@ license. The root `pubspec.yaml` selects this package for Windows only.
   and scroll position survive. Reattaching a keep-alive view also reuses that
   window; callbacks belonging to the retired texture wrapper are cleared.
 - `getTitle` reads the document title instead of its URL.
+- A Windows trackpad two-finger pan is forwarded to WebView2 as a single
+  (dominant) wheel axis in wheel sign convention, scaled to 0.75 of the
+  native rate. Forwarding both axes on every update leaves vertical scrolling
+  dead in WebView2; mouse-wheel scrolling keeps the native rate.
+- A disabled-by-default scroll probe (run with
+  `--dart-define=KELIVO_WEBVIEW_SCROLL_PROBE=true`) logs wheel and
+  trackpad-pan events in Dart and the native `setScrollDelta`/`sendScroll`
+  conversion to `<temp>\cuplivo_webview_scroll_probe.log`.
 - `snapshotWidth` bounds encoded physical pixels on Windows. CDP captures the
   current visual viewport with a scale adjusted for monitor DPI and page zoom,
   before encoding; it does not resize or reload the webpage. The asynchronous

@@ -50,20 +50,9 @@ const Map<String, SystemMouseCursor> _cursors = {
 SystemMouseCursor _getCursorByName(String name) =>
     _cursors[name] ?? SystemMouseCursors.basic;
 
-/// Enable with `--dart-define=KELIVO_WEBVIEW_SCROLL_PROBE=true` to trace the
-/// wheel and trackpad scroll path through the Windows texture host.
-const bool _scrollProbe = bool.fromEnvironment('KELIVO_WEBVIEW_SCROLL_PROBE');
-
-// The native host multiplies every scroll delta by 6. A two-finger pan's
-// logical-pixel delta maps too generously to wheel units at that rate, so
-// trim it here; mouse-wheel deltas keep the native rate.
+// Native scroll deltas are multiplied by 6; this trims two-finger pan speed
+// without touching mouse-wheel speed.
 const double _panZoomWheelScale = 0.75;
-
-void _scrollProbeLog(String message) {
-  if (_scrollProbe) {
-    debugPrint('[webview-scroll-probe] $message');
-  }
-}
 
 /// Pointer button type
 // Order must match InAppWebViewPointerEventKind (see in_app_webview.h)
@@ -160,21 +149,12 @@ class CustomPlatformViewController
       throw MissingPluginException('Unknown method ${call.method}');
     });
 
-    if (_scrollProbe) {
-      final path = '${Directory.systemTemp.path}${Platform.pathSeparator}'
-          'cuplivo_webview_scroll_probe.log';
-      debugPrint('[webview-scroll-probe] enabled; native log: $path');
-      unawaited(
-        _methodChannel.invokeMethod<void>('setScrollProbe', <String, dynamic>{
-          'enabled': true,
-          'path': path,
-        }).catchError((Object error) {
-          debugPrint(
-            '[webview-scroll-probe] native probe failed: $error',
-          );
-        }),
-      );
-    }
+    unawaited(
+      _methodChannel.invokeMethod<void>('setScrollProbe', <String, dynamic>{
+        'path': '${Directory.systemTemp.path}${Platform.pathSeparator}'
+            'cuplivo_webview_scroll_probe.log',
+      }),
+    );
 
     value = value.copyWith(isInitialized: true);
 
@@ -240,12 +220,6 @@ class CustomPlatformViewController
       return;
     }
     assert(value.isInitialized);
-    if (_scrollProbe) {
-      // Mirror the native `static_cast<short>(delta * 6)` truncation so the
-      // log shows whether an event is about to become a zero wheel delta.
-      _scrollProbeLog('-> setScrollDelta dx=$dx dy=$dy '
-          'nativeShort=(${(dx * 6).truncate()}, ${(dy * 6).truncate()})');
-    }
     return _methodChannel.invokeMethod('setScrollDelta', [dx, dy]);
   }
 
@@ -304,7 +278,6 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
   int _panZoomUpdates = 0;
   double _panZoomDx = 0;
   double _panZoomDy = 0;
-  int _panZoomZeroOffsets = 0;
 
   PointerDeviceKind _pointerKind = PointerDeviceKind.unknown;
 
@@ -435,10 +408,6 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
                     },
                     onPointerSignal: (signal) {
                       if (signal is PointerScrollEvent) {
-                        if (_scrollProbe) {
-                          _scrollProbeLog('wheel kind=${signal.kind} '
-                              'scrollDelta=${signal.scrollDelta}');
-                        }
                         _controller._setScrollDelta(
                             -signal.scrollDelta.dx, -signal.scrollDelta.dy);
                       }
@@ -447,20 +416,10 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
                       _panZoomUpdates = 0;
                       _panZoomDx = 0;
                       _panZoomDy = 0;
-                      _panZoomZeroOffsets = 0;
-                      if (_scrollProbe) {
-                        _scrollProbeLog('panZoomStart position=${ev.position} '
-                            'kind=${ev.kind}');
-                      }
                     },
                     onPointerPanZoomUpdate: (ev) {
-                      // Windows delivers a two-finger scroll as trackpad
-                      // PanZoom updates, and every update carries cross-axis
-                      // noise. Forwarding both axes to WebView2 (horizontal
-                      // first) leaves the page unscrolled; forwarding only the
-                      // dominant axis works. Send the dominant axis in wheel
-                      // sign convention (x inverted, y already matches wheel
-                      // sign).
+                      // One axis, in wheel sign convention: forwarding both
+                      // axes (horizontal first) leaves WebView2 stuck.
                       final horizontal =
                           ev.panDelta.dx.abs() > ev.panDelta.dy.abs();
                       final dx = horizontal
@@ -469,30 +428,15 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
                       final dy = horizontal
                           ? 0.0
                           : ev.panDelta.dy * _panZoomWheelScale;
-                      if (_scrollProbe) {
-                        _panZoomUpdates++;
-                        _panZoomDx += dx;
-                        _panZoomDy += dy;
-                        final tx = (dx * 6).truncate();
-                        final ty = (dy * 6).truncate();
-                        if (tx == 0 && ty == 0) {
-                          _panZoomZeroOffsets++;
-                        }
-                        if (_panZoomUpdates <= 5) {
-                          _scrollProbeLog('panZoomUpdate #$_panZoomUpdates '
-                              'panDelta=${ev.panDelta} '
-                              'forward=($dx, $dy) '
-                              'nativeShort=($tx, $ty)');
-                        }
-                      }
+                      _panZoomUpdates++;
+                      _panZoomDx += dx;
+                      _panZoomDy += dy;
                       _controller._setScrollDelta(dx, dy);
                     },
                     onPointerPanZoomEnd: (ev) {
-                      if (_scrollProbe) {
-                        _scrollProbeLog('panZoomEnd updates=$_panZoomUpdates '
-                            'total=($_panZoomDx, $_panZoomDy) '
-                            'zeroShort=$_panZoomZeroOffsets');
-                      }
+                      debugPrint('[webview-scroll] panZoom '
+                          'updates=$_panZoomUpdates '
+                          'total=($_panZoomDx, $_panZoomDy)');
                     },
                     child: MouseRegion(
                         cursor: _cursor,

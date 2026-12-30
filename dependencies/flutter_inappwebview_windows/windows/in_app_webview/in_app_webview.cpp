@@ -27,15 +27,14 @@ namespace flutter_inappwebview_plugin
 {
   using namespace Microsoft::WRL;
 
-  // Scroll probe: disabled unless Dart calls `setScrollProbe`. Writes to the
-  // file Dart asks for so a Windows release run can be inspected afterwards.
+  // Scroll diagnostics: Dart opens this file on startup and it records the
+  // WebView host state plus SendMouseInput failures.
   namespace {
-    bool scrollProbeEnabled = false;
     std::ofstream scrollProbeFile;
 
     void scrollProbeLog(const std::string& message)
     {
-      if (!scrollProbeEnabled || !scrollProbeFile.is_open()) {
+      if (!scrollProbeFile.is_open()) {
         return;
       }
       scrollProbeFile << message << std::endl;
@@ -1883,12 +1882,6 @@ namespace flutter_inappwebview_plugin
     constexpr auto kScrollMultiplier = 6;
 
     auto offset = static_cast<short>(delta * kScrollMultiplier);
-    scrollProbeLog(std::string("sendScroll horizontal=") +
-      (horizontal ? "1" : "0") + " delta=" + std::to_string(delta) +
-      " raw=" + std::to_string(delta * kScrollMultiplier) +
-      " offset=" + std::to_string(static_cast<int>(offset)) +
-      " cursor=(" + std::to_string(lastCursorPos_.x) + "," +
-      std::to_string(lastCursorPos_.y) + ")");
 
     HRESULT result;
     if (horizontal) {
@@ -1901,8 +1894,12 @@ namespace flutter_inappwebview_plugin
         virtualKeys_.state(), offset,
         lastCursorPos_);
     }
-    scrollProbeLog("  SendMouseInput hr=" +
-      std::to_string(static_cast<long>(result)));
+    if (FAILED(result)) {
+      scrollProbeLog("SendMouseInput failed hr=" +
+        std::to_string(static_cast<long>(result)) +
+        " horizontal=" + (horizontal ? "1" : "0") +
+        " offset=" + std::to_string(static_cast<int>(offset)));
+    }
   }
 
   void InAppWebView::setScrollDelta(double delta_x, double delta_y)
@@ -1910,9 +1907,6 @@ namespace flutter_inappwebview_plugin
     if (!webViewCompositionController) {
       return;
     }
-
-    scrollProbeLog("setScrollDelta dx=" + std::to_string(delta_x) +
-      " dy=" + std::to_string(delta_y));
 
     if (delta_x != 0.0) {
       sendScroll(delta_x, true);
@@ -1922,18 +1916,10 @@ namespace flutter_inappwebview_plugin
     }
   }
 
-  void InAppWebView::setScrollProbe(bool enabled, const std::string& path)
+  void InAppWebView::setScrollProbe(const std::string& path)
   {
-    scrollProbeEnabled = enabled;
-    if (scrollProbeFile.is_open()) {
-      scrollProbeFile.close();
-    }
-    if (!enabled) {
-      return;
-    }
-    if (!path.empty()) {
+    if (!scrollProbeFile.is_open() && !path.empty()) {
       scrollProbeFile.open(path, std::ios::out | std::ios::app);
-      scrollProbeLog("probe enabled path=" + path);
     }
 
     HWND host = nullptr;

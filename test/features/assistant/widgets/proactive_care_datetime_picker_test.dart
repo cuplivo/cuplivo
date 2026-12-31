@@ -42,19 +42,34 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     tester
         .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
-        .onDateTimeChanged(DateTime(now.year, now.month, now.day));
-    final wheels = tester.widgetList<CupertinoPicker>(
-      find.byType(CupertinoPicker),
-    );
-    wheels.first.onSelectedItemChanged?.call(0);
-    wheels.last.onSelectedItemChanged?.call(0);
+        .onDateTimeChanged(today);
+    // Select only the custom hour/minute wheels. CupertinoDatePicker has its
+    // own internal CupertinoPickers (default itemExtent 32) earlier in the
+    // tree; on 12/31 the old `wheels.first` was the month wheel, which used its
+    // still-initial (tomorrow) year and re-emitted Jan 1 as a future date,
+    // overwriting `today` and letting Save through. The time wheels are the
+    // only pickers with itemExtent 42.
+    final timeWheels = tester
+        .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
+        .where((wheel) => wheel.itemExtent == 42)
+        .toList();
+    expect(timeWheels, hasLength(2));
+    timeWheels.first.onSelectedItemChanged?.call(0); // hour
+    timeWheels.last.onSelectedItemChanged?.call(0); // minute
     await tester.pump();
 
-    final l10n = AppLocalizations.of(
-      tester.element(find.byType(CupertinoDatePicker)),
-    )!;
+    // The selection is today at 00:00, not the initial tomorrow.
+    final context = tester.element(find.byType(CupertinoDatePicker));
+    final material = MaterialLocalizations.of(context);
+    final expectedPreview =
+        '${material.formatMediumDate(today)} '
+        '${TimeOfDay.fromDateTime(today).format(context)}';
+    expect(find.text(expectedPreview), findsOneWidget);
+
+    final l10n = AppLocalizations.of(context)!;
     await tester.tap(find.text(l10n.backupPageSave));
     await tester.pump();
 

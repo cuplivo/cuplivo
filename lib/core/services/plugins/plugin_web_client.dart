@@ -70,9 +70,11 @@ class PluginWebClient implements PluginRenderer {
   /// two views.
   final Future<PluginWebView> Function(PluginRuntimeKey key) mountView;
 
-  /// Drops a page the host mounted for a draft. A draft never enters the pool,
-  /// so the host is the one that must forget its key when the run ends. Null in
-  /// a test, where the runtime disposes the fake view itself.
+  /// Drops a page the host mounted for a draft, including a page that only
+  /// arrives after the draft's deadline. A draft never enters the pool, so the
+  /// host is the one that must forget its key when the run ends. Null in a
+  /// test, where the runtime (or the late-mount cleanup) disposes the fake
+  /// view itself.
   final void Function(PluginRuntimeKey key)? unmountView;
 
   final Duration timeout;
@@ -228,26 +230,60 @@ class PluginWebClient implements PluginRenderer {
       );
     }
 
-    final view = await bounded(
-      mountView(key),
-      'the draft did not mount its page within ${timeout.inSeconds}s',
-    );
-    final gate = PluginCapabilityGate(
-      pluginId: id,
-      manifest: manifest,
-      grantedCapabilities: grantedCapabilities,
-      store: PluginDataStore(root: storeRoot.path),
-      log: (message) => log?.call(id, message),
-      locale: locale,
-    );
-    final runtime = PluginWebRuntime(
-      pluginId: id,
-      manifest: manifest,
-      gate: gate,
-      view: view,
-      timeout: timeout,
-    );
+    // One in-flight mount per key. A call that times out leaves the mount
+    // pending: a retry joins it instead of creating a second page, and a view
+    // that arrives after the deadline is dropped unless a live call now owns
+    // it (that call's finally does the unmount).
+    _DraftMount mount;
+    final existing = _draftMounts[key];
+    if (existing != null) {
+      mount = existing;
+    } else {
+      final created = _DraftMount();
+      // A synchronous throw from mountView never registers a record.
+      created.future = mountView(key);
+      _draftMounts[key] = created;
+      mount = created;
+    }
+    final mountFuture = mount.future!;
+    mount.live++;
+    var counted = true;
+    PluginWebView? view;
+    PluginWebRuntime? runtime;
     try {
+      final PluginWebView mounted;
+      try {
+        mounted = await mountFuture.timeout(
+          remaining(),
+          onTimeout: () => throw PluginHostException(
+            PluginHostErrorCode.failed,
+            'the draft did not mount its page within ${timeout.inSeconds}s',
+          ),
+        );
+      } catch (_) {
+        // This call will not use the view. Hand back its share now so a late
+        // mount is dropped even if a live call is still winding down.
+        mount.live--;
+        counted = false;
+        _watchLateDraftMount(key, mount, mountFuture);
+        rethrow;
+      }
+      view = mounted;
+      final createdRuntime = PluginWebRuntime(
+        pluginId: id,
+        manifest: manifest,
+        gate: PluginCapabilityGate(
+          pluginId: id,
+          manifest: manifest,
+          grantedCapabilities: grantedCapabilities,
+          store: PluginDataStore(root: storeRoot.path),
+          log: (message) => log?.call(id, message),
+          locale: locale,
+        ),
+        view: mounted,
+        timeout: timeout,
+      );
+      runtime = createdRuntime;
       final html = await bounded(
         documentFor(
           id,
@@ -259,13 +295,13 @@ class PluginWebClient implements PluginRenderer {
         'the draft did not load its files within ${timeout.inSeconds}s',
       );
       await bounded(
-        runtime.load(html: html, baseUrl: baseUrl),
+        createdRuntime.load(html: html, baseUrl: baseUrl),
         'the draft did not finish loading within ${timeout.inSeconds}s',
       );
       // A page plugin draws itself; asking it for a slot would fail over a
       // render() it never needed. Loading it is the whole check.
       if (manifest.ui.isNotEmpty) return '';
-      return await runtime
+      return await createdRuntime
           .render(slot: slot, inputs: inputs)
           .timeout(
             remaining(),
@@ -275,13 +311,64 @@ class PluginWebClient implements PluginRenderer {
             ),
           );
     } finally {
-      final drop = unmountView;
-      if (drop != null) {
-        drop(key);
-      } else {
-        await runtime.dispose();
+      if (counted) mount.live--;
+      if (mount.live == 0) {
+        final mounted = view;
+        if (mounted != null) {
+          if (identical(_draftMounts[key], mount)) _draftMounts.remove(key);
+          final drop = unmountView;
+          if (drop != null) {
+            drop(key);
+          } else if (runtime != null) {
+            await runtime.dispose();
+          } else {
+            await mounted.dispose();
+          }
+        } else if (mount.done && identical(_draftMounts[key], mount)) {
+          // The mount failed (or its late view was already dropped): no page
+          // is coming, so this key needs no mount record any more.
+          _draftMounts.remove(key);
+        }
       }
     }
+  }
+
+  /// Drops the page of a mount that arrives after its renderDraft deadline.
+  ///
+  /// Only the last interested call cleans up: if a retry joined the mount and
+  /// is still waiting for (or using) the view, its finally owns the unmount.
+  /// Once the mount has settled with nobody left, the key is removed so the
+  /// next attempt mounts a fresh page instead of reusing a stale one.
+  void _watchLateDraftMount(
+    PluginRuntimeKey key,
+    _DraftMount mount,
+    Future<PluginWebView> mountFuture,
+  ) {
+    if (mount.watching) return;
+    mount.watching = true;
+    unawaited(
+      mountFuture.then(
+        (view) {
+          mount.watching = false;
+          mount.done = true;
+          if (mount.live > 0) return;
+          if (identical(_draftMounts[key], mount)) _draftMounts.remove(key);
+          final drop = unmountView;
+          if (drop != null) {
+            drop(key);
+          } else {
+            unawaited(view.dispose());
+          }
+        },
+        onError: (Object _, StackTrace __) {
+          mount.watching = false;
+          mount.done = true;
+          if (mount.live == 0 && identical(_draftMounts[key], mount)) {
+            _draftMounts.remove(key);
+          }
+        },
+      ),
+    );
   }
 
   void setPanelOpen(String pluginId, bool open) =>
@@ -494,12 +581,15 @@ class PluginWebClient implements PluginRenderer {
       if (queue.length >= eventQueueLimit) {
         final dropped = queue.removeAt(0);
         // The dropped event is not delivered (at-most-once), but its waiter
-        // must not complete before the next batch is actually evaluated:
-        // otherwise the provider would bump the slot revision ahead of the
-        // evaluate that carries the surviving events.
+        // must not complete before a batch carrying the surviving events has
+        // actually been evaluated: otherwise the provider would bump the slot
+        // revision ahead of the evaluate that carries them. The sequence lets
+        // an already in-flight batch finishing later leave this waiter alone.
+        final seq = (_dropSequence[key] ?? 0) + 1;
+        _dropSequence[key] = seq;
         _droppedWaiters
-            .putIfAbsent(key, () => <Completer<void>>[])
-            .add(dropped.settled);
+            .putIfAbsent(key, () => <_DroppedGenerated>[])
+            .add(_DroppedGenerated(seq, dropped.settled));
         _droppedEvents[key] = (_droppedEvents[key] ?? 0) + 1;
       }
       final item = _QueuedGenerated(<String, Object?>{
@@ -544,6 +634,11 @@ class PluginWebClient implements PluginRenderer {
       _settleDropped(key);
       return;
     }
+    // Drops that happened before this batch was taken may settle when this
+    // evaluate finishes. A drop that happens while it is in flight carries a
+    // higher sequence and must wait for the next batch (which carries its
+    // surviving events).
+    final settleDropsThrough = _dropSequence[key] ?? 0;
 
     final take = queue.length < eventBatchLimit
         ? queue.length
@@ -579,17 +674,29 @@ class PluginWebClient implements PluginRenderer {
     for (final item in batch) {
       item.settle();
     }
-    _settleDropped(key);
+    _settleDropped(key, through: settleDropsThrough);
     if (!stopped && queue.isNotEmpty) _scheduleEventFlush(key);
   }
 
-  /// Resolves the waiters of events dropped by the queue cap once the batch
-  /// that follows them has actually been evaluated (or the page is forgotten).
-  void _settleDropped(PluginRuntimeKey key) {
-    final waiters = _droppedWaiters.remove(key);
+  /// Resolves the waiters of events dropped by the queue cap. With [through],
+  /// only drops at or before that sequence settle (the batch just evaluated
+  /// was taken after them); without it every waiter settles (the page is
+  /// forgotten/disposed and no later batch will come).
+  void _settleDropped(PluginRuntimeKey key, {int? through}) {
+    final waiters = _droppedWaiters[key];
     if (waiters == null) return;
-    for (final waiter in waiters) {
-      if (!waiter.isCompleted) waiter.complete();
+    final remaining = <_DroppedGenerated>[];
+    for (final dropped in waiters) {
+      if (through == null || dropped.seq <= through) {
+        if (!dropped.settled.isCompleted) dropped.settled.complete();
+      } else {
+        remaining.add(dropped);
+      }
+    }
+    if (remaining.isEmpty) {
+      _droppedWaiters.remove(key);
+    } else {
+      _droppedWaiters[key] = remaining;
     }
   }
 
@@ -602,6 +709,7 @@ class PluginWebClient implements PluginRenderer {
       }
     }
     _settleDropped(key);
+    _dropSequence.remove(key);
     _eventTimers.remove(key)?.cancel();
     _droppedEvents.remove(key);
     _eventFailures.remove(key);
@@ -643,10 +751,11 @@ class PluginWebClient implements PluginRenderer {
     _eventQueues.clear();
     for (final waiters in _droppedWaiters.values) {
       for (final waiter in waiters) {
-        if (!waiter.isCompleted) waiter.complete();
+        if (!waiter.settled.isCompleted) waiter.settled.complete();
       }
     }
     _droppedWaiters.clear();
+    _dropSequence.clear();
     _droppedEvents.clear();
     _eventFailures.clear();
     _rendering.clear();
@@ -656,8 +765,10 @@ class PluginWebClient implements PluginRenderer {
 
   final _runtimes = <PluginRuntimeKey, PluginWebRuntime>{};
   final _contexts = <PluginRuntimeKey, PluginPageContext>{};
+  final _draftMounts = <PluginRuntimeKey, _DraftMount>{};
   final _eventQueues = <PluginRuntimeKey, List<_QueuedGenerated>>{};
-  final _droppedWaiters = <PluginRuntimeKey, List<Completer<void>>>{};
+  final _droppedWaiters = <PluginRuntimeKey, List<_DroppedGenerated>>{};
+  final _dropSequence = <PluginRuntimeKey, int>{};
   final _eventTimers = <PluginRuntimeKey, Timer>{};
   final _droppedEvents = <PluginRuntimeKey, int>{};
   final _eventFailures = <PluginRuntimeKey, int>{};
@@ -811,4 +922,28 @@ final class _QueuedGenerated {
   void settle() {
     if (!settled.isCompleted) settled.complete();
   }
+}
+
+/// One draft mount that may outlive the call that started it.
+final class _DraftMount {
+  Future<PluginWebView>? future;
+
+  /// Calls still waiting for or using this mount. Only reaching zero lets the
+  /// view be unmounted, so a retry that joined the mount stays safe.
+  int live = 0;
+
+  /// A cleanup listener for a timed-out mount is already attached.
+  bool watching = false;
+
+  /// The mount future has settled (with a view or an error).
+  bool done = false;
+}
+
+/// One generated event dropped by the queue cap, tagged with the drop sequence
+/// so only a batch taken after the drop can settle its waiter.
+final class _DroppedGenerated {
+  _DroppedGenerated(this.seq, this.settled);
+
+  final int seq;
+  final Completer<void> settled;
 }

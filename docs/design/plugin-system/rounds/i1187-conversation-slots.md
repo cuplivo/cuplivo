@@ -45,7 +45,9 @@ failure is logged), so a delivered event always means its summary holds the roun
 Each plugin's delivery notifies on its own (no global wait across plugins) and
 each plugin has its own `slotRevision`, so another plugin's delivery never moves
 this plugin's slots. Queue overflow drops the oldest event but its waiter still
-settles only after the next batch `evaluate` (or runtime forget/dispose). The
+settles only after the next batch taken after the drop completes its `evaluate`
+(an earlier batch already in flight when the drop happened does not settle it),
+or when the runtime is forgotten/disposed. The
 render path bounds `ready`/`evaluate`; first-load creation and the creator
 draft's whole load/cut-off also bound
 `catalog.read`/`mountView`/`documentFor`/`runtime.load` within the same timeout,

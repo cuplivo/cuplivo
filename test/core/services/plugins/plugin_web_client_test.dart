@@ -46,6 +46,10 @@ final class FakeWebView implements PluginWebView {
   bool disposed = false;
   bool failBatches = false;
 
+  /// A batch `evaluate` waits on this gate when set, so a test can overflow
+  /// the queue while an earlier batch is still in flight.
+  Completer<void>? holdBatch;
+
   Future<Object?> Function(Object? message)? _handler;
   void Function(String script)? onEvaluate;
 
@@ -74,6 +78,10 @@ final class FakeWebView implements PluginWebView {
     }
     scripts.add(script);
     onEvaluate?.call(script);
+    final hold = holdBatch;
+    if (hold != null && script.contains('__cuplivo.emitBatch')) {
+      await hold.future;
+    }
   }
 
   @override
@@ -1108,6 +1116,144 @@ void main() {
   );
 
   test(
+    'a draft mount that lands after the deadline is dropped, and a later draft still mounts',
+    () async {
+      final root = await Directory.systemTemp.createTemp('draft_mount_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final late = FakeWebView();
+      final healthy = FakeWebView();
+      answerWith(healthy, 'root = Text(text="ok")');
+      final lateMount = Completer<PluginWebView>();
+      final dropped = <String>[];
+      var mounts = 0;
+      final client = PluginWebClient(
+        catalog: PluginCatalog(
+          directory: Directory(p.join(root.path, 'plugins')),
+        ),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (key) {
+          mounts++;
+          return key.pluginId == 'draft:d-late'
+              ? lateMount.future
+              : Future<PluginWebView>.value(healthy);
+        },
+        unmountView: (key) {
+          dropped.add(key.pluginId);
+          if (key.pluginId == 'draft:d-late') late.disposed = true;
+          if (key.pluginId == 'draft:d-ok') healthy.disposed = true;
+        },
+      );
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client
+            .renderDraft(
+              draftId: 'd-late',
+              manifest: manifest(),
+              readFile: files(<String, String>{'main.js': 'render()'}),
+              baseUrl: 'file://${root.path}/',
+              storeRoot: root,
+              grantedCapabilities: const <String>{},
+              timeout: const Duration(milliseconds: 30),
+            )
+            .timeout(const Duration(seconds: 2)),
+        throwsA(isA<PluginHostException>()),
+      );
+      // Timed out before the page arrived: nothing to drop yet.
+      expect(dropped, isEmpty);
+      lateMount.complete(late);
+      final stopwatch = Stopwatch()..start();
+      while (dropped.isEmpty &&
+          stopwatch.elapsed < const Duration(seconds: 2)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(dropped, ['draft:d-late']);
+      expect(late.disposed, isTrue);
+      expect(mounts, 1);
+
+      // A normal draft afterwards mounts, draws and is dropped exactly once.
+      final source = await client.renderDraft(
+        draftId: 'd-ok',
+        manifest: manifest(),
+        readFile: files(<String, String>{
+          'main.js':
+              'function render() { return "root = Text(text=\\"ok\\")"; }',
+        }),
+        baseUrl: 'file://${root.path}/',
+        storeRoot: root,
+        grantedCapabilities: const <String>{},
+        timeout: const Duration(seconds: 2),
+      );
+      expect(source, contains('ok'));
+      expect(dropped, ['draft:d-late', 'draft:d-ok']);
+      expect(healthy.disposed, isTrue);
+    },
+  );
+
+  test(
+    'a retry that joins a timed-out mount is not dropped under it',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'draft_mount_join_test',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final mount = Completer<PluginWebView>();
+      final dropped = <String>[];
+      var mounts = 0;
+      final client = PluginWebClient(
+        catalog: PluginCatalog(
+          directory: Directory(p.join(root.path, 'plugins')),
+        ),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) {
+          mounts++;
+          return mount.future;
+        },
+        unmountView: (key) {
+          dropped.add(key.pluginId);
+          view.disposed = true;
+        },
+      );
+      addTearDown(client.dispose);
+
+      Future<String> render(Duration timeout) => client.renderDraft(
+        draftId: 'd-join',
+        manifest: manifest(),
+        readFile: files(<String, String>{
+          'main.js':
+              'function render() { return "root = Text(text=\\"ok\\")"; }',
+        }),
+        baseUrl: 'file://${root.path}/',
+        storeRoot: root,
+        grantedCapabilities: const <String>{},
+        timeout: timeout,
+      );
+
+      await expectLater(
+        render(
+          const Duration(milliseconds: 30),
+        ).timeout(const Duration(seconds: 2)),
+        throwsA(isA<PluginHostException>()),
+      );
+      // The retry joins the still-pending mount instead of mounting a second
+      // page, then gets the view when it arrives.
+      final joined = render(const Duration(seconds: 2));
+      await Future<void>.delayed(Duration.zero);
+      expect(mounts, 1);
+      mount.complete(view);
+      expect(await joined.timeout(const Duration(seconds: 2)), contains('ok'));
+      expect(dropped, ['draft:d-join']);
+      expect(view.disposed, isTrue);
+    },
+  );
+
+  test(
     'an overflowed event waits for the next evaluate before settling',
     () async {
       final root = await Directory.systemTemp.createTemp('overflow_test');
@@ -1196,6 +1342,132 @@ void main() {
         isTrue,
       );
       expect(completed, contains(0));
+
+      await client.dispose();
+      await Future.wait(deliveries).timeout(const Duration(seconds: 3));
+    },
+  );
+
+  test(
+    'an overflow while an earlier batch is in flight waits for a later evaluate',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'overflow_inflight_test',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-overflow'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-overflow',
+          'name': 'Overflow',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['events', 'usage'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+      );
+      addTearDown(client.dispose);
+      await client.render('cpl-overflow');
+
+      PluginUsageEvent eventFor(int index) => PluginUsageEvent(
+        at: DateTime(2026, 12, 13, 12),
+        providerId: 'p',
+        providerName: 'P',
+        modelId: 'm',
+        modelName: 'M',
+        assistantId: null,
+        assistantName: null,
+        conversationId: 'c',
+        conversationTitle: 'event-$index',
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        totalTokens: 2,
+      );
+      final completed = <int>{};
+      final deliveries = <Future<bool>>[];
+      void deliver(int index) {
+        deliveries.add(
+          client
+              .deliverGenerated(
+                'cpl-overflow',
+                eventFor(index),
+                withContent: false,
+              )
+              .then((delivered) {
+                completed.add(index);
+                return delivered;
+              }),
+        );
+      }
+
+      // Make the first batch hang inside `evaluate`.
+      view.holdBatch = Completer<void>();
+      deliver(0);
+      final stopwatch = Stopwatch()..start();
+      while (!view.scripts.any((s) => s.contains('__cuplivo.emitBatch')) &&
+          stopwatch.elapsed < const Duration(seconds: 3)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        view.scripts.any((s) => s.contains('__cuplivo.emitBatch')),
+        isTrue,
+      );
+      expect(completed, isEmpty);
+
+      // Queue enough new events to drop the oldest (event 1) while batch 0 is
+      // still waiting for its evaluate to return.
+      for (var i = 1; i <= PluginWebClient.eventQueueLimit + 1; i++) {
+        deliver(i);
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isEmpty);
+
+      // Let the earlier in-flight batch finish. It does not carry event 1's
+      // survivors, so the dropped waiter must stay pending.
+      view.holdBatch!.complete();
+      expect(await deliveries[0].timeout(const Duration(seconds: 2)), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        completed.contains(1),
+        isFalse,
+        reason:
+            'a batch that was already in flight when the drop happened must '
+            'not settle the dropped event',
+      );
+      expect(
+        view.scripts.where((s) => s.contains('__cuplivo.emitBatch')).length,
+        1,
+      );
+
+      // The following batch carries the surviving events; only after its
+      // evaluate does the dropped waiter resolve.
+      expect(await deliveries[1].timeout(const Duration(seconds: 3)), isTrue);
+      expect(completed, contains(1));
+      final batches = view.scripts
+          .where((s) => s.contains('__cuplivo.emitBatch'))
+          .toList();
+      expect(batches.length, greaterThanOrEqualTo(2));
+      expect(batches[0], isNot(contains('event-1')));
+      expect(batches.skip(1).join(), contains('event-2'));
 
       await client.dispose();
       await Future.wait(deliveries).timeout(const Duration(seconds: 3));

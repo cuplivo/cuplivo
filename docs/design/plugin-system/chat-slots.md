@@ -92,7 +92,9 @@
   引擎单次 `evaluate` 5 s），超时后该 key 的渲染计数一定回落并继续 flush 事件
   队列；首次加载的 `catalog.read`/`mountView`/`documentFor`/`runtime.load`
   也有同一个 `timeout`（页面首次加载失败会清理 view 并报可读错误）。一个卡死页面
-  不能冻结其它插件或其它会话的刷新。
+  不能冻结其它插件或其它会话的刷新；超时后才完成的挂载也会被 unmount/dispose，
+  不会被重新遗留为无人持有的引擎。creator 草稿的整段加载与最终 render 共用同一个
+  deadline，迟到的 draft mount 同样会被清理（有重试加入该挂载时由重试正常收尾）。
 - **账本写入失败**：某个插件这一轮的账本 append 失败时，该插件不收到这条事件（宿主
   记录日志），因此不会出现「有事件、账本 summary 却没有这一轮」的分裂；其他插件照常。
   收到事件即代表该插件的账本 summary 已包含这一轮。

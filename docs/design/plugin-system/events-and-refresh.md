@@ -41,6 +41,9 @@
 - `generated` 事件进入该插件每个 live instance 的队列；每 500 ms（`eventFlushDelay`）
   合批一次，一次 `evaluate('__cuplivo.emitBatch(json)')` 最多 32 条（`eventBatchLimit`），
   每队列上限 256 条（`eventQueueLimit`），溢出丢最旧并在该批带 `dropped` 计数。
+  被丢弃事件的 waiter 要等**丢弃之后取出的下一批** `evaluate` 完成后才 settle
+  （丢弃发生在某批已在飞期间时，那一批完成不会提前 settle）；页面被
+  forget/dispose 时兜底 settle。
   **不按事件种类合并，也不把事件与 slot render 合并成一次 dispatch**：事件批次和
   `render()` 是两条独立的 `evaluate`。
 - 某个 runtime 有 render 在飞时队列等待，render 的 finally 再触发 flush。
@@ -78,7 +81,8 @@ await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲�
 一个卡死页面不会阻塞其它插件。
 `scope: "global"` 的会话槽位不因切会话重画（inputs 不变，不复用 conversation keys）；
 它仍由定时刷新、`generated` 事件与 `cuplivo.ui.invalidate` 驱动。首次加载/acquire
-同样受 `timeout` 约束（`catalog.read`/`mountView`/`documentFor`/`runtime.load`）。
+同样受 `timeout` 约束（`catalog.read`/`mountView`/`documentFor`/`runtime.load`）；
+超时后晚到的挂载同样会被 unmount/dispose（不会留下无人持有的页面引擎）。
 
 这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合批、按插件隔离**。
 

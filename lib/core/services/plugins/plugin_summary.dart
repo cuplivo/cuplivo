@@ -22,6 +22,7 @@ class PluginSummary {
     this.slotCount = 0,
     this.hasPanel = false,
     this.slotRefreshSeconds = const <String, int>{},
+    this.slotScopes = const <String, PluginSlotScope>{},
     this.capabilities = const <String>[],
     this.slots = const <String>[],
     this.actions = const <PluginActionSpec>[],
@@ -63,6 +64,14 @@ class PluginSummary {
   /// Per-slot refresh cadence declared by the plugin, in seconds. A slot that
   /// is absent renders once.
   final Map<String, int> slotRefreshSeconds;
+
+  /// Per-slot scope from the manifest. A slot that is absent defaults to
+  /// [PluginSlotScope.conversation]; global slots stay alive and receive no
+  /// conversation inputs when the conversation changes.
+  final Map<String, PluginSlotScope> slotScopes;
+
+  PluginSlotScope slotScope(String slot) =>
+      slotScopes[slot] ?? PluginSlotScope.conversation;
 
   /// The bundled version when it is newer than [version], else null. A row
   /// shows an update affordance exactly when this is set.
@@ -119,6 +128,7 @@ class PluginSummary {
         slotCount: slotCount,
         hasPanel: hasPanel,
         slotRefreshSeconds: slotRefreshSeconds,
+        slotScopes: slotScopes,
         capabilities: capabilities,
         slots: slots,
         actions: actions,
@@ -165,6 +175,10 @@ class PluginSummary {
           for (final slot in manifest.slots)
             if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,
       },
+      slotScopes: {
+        if (manifest != null)
+          for (final slot in manifest.slots) slot.slot: slot.scope,
+      },
     );
   }
 
@@ -197,6 +211,7 @@ class PluginSummary {
         for (final slot in manifest.slots)
           if (slot.refreshSeconds > 0) slot.slot: slot.refreshSeconds,
       },
+      slotScopes: {for (final slot in manifest.slots) slot.slot: slot.scope},
     );
   }
 

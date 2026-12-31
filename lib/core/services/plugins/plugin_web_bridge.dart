@@ -6,11 +6,13 @@ import 'dart:convert';
 /// be able to choose its own protocol, and a change here is the only way the
 /// wire shape moves.
 ///
-/// The shim does five things and nothing else:
+/// The shim does six things and nothing else:
 ///
 /// - exposes `cuplivo.*` as promises over one string channel (`CuplivoBridge`),
 /// - exposes `cuplivo.reply(payload)` for the one answer a page may give to a
 ///   tool call that is blocking on it (round A11g),
+/// - exposes `cuplivo.ui.open_panel()` and `cuplivo.ui.invalidate(slot)` on the
+///   same capability-gated `ui` channel,
 /// - answers `__cuplivo.render(id, slot, inputsJson)` by calling the page's own
 ///   `render(slot, inputs)` and posting the tree back,
 /// - exposes `cuplivo.on(name, fn)` and `__cuplivo.emitBatch(json)` for the
@@ -21,7 +23,7 @@ import 'dart:convert';
 /// calls (`cuplivo.store`, `cuplivo.http`), and every one of them passes the
 /// capability gate on the Dart side. A page that overwrites `window.cuplivo`
 /// only breaks itself — the host never trusts what the page sends back.
-const int shimVersion = 4;
+const int shimVersion = 5;
 
 /// The event a page hears when its panel becomes visible.
 ///
@@ -162,6 +164,15 @@ const String pluginWebShim = r'''
     http: function (url, options) { return call('http', { url: url, options: options || {} }); },
     clock: function () { return call('clock', {}); },
     context: function () { return call('context', {}); },
+    ui: {
+      open_panel: function () { return call('ui', { action: 'open_panel' }); },
+      invalidate: function (slot) {
+        return call('ui', {
+          action: 'invalidate',
+          slot: slot === undefined || slot === null ? '' : String(slot)
+        });
+      }
+    },
     toolReply: function (token, payload) {
       return call('tool.reply', { token: token, payload: payload });
     },
@@ -214,7 +225,9 @@ const String pluginWebShim = r'''
     // Dart -> JS: one batch of host events. The payload is a JSON string so
     // plugin data never becomes a JS expression. A batch has its own envelope
     // (`events`, `dropped`) because a dropped oldest event is a fact the page
-    // can show without inventing one.
+    // can show without inventing one. Handlers are invoked synchronously and
+    // their returned promises are NOT awaited: an async handler must call
+    // cuplivo.ui.invalidate(slot) after its async work to request a redraw.
     emitBatch: function (json) {
       var batch;
       try {

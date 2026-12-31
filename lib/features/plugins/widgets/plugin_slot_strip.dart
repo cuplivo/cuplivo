@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/services/plugins/plugin_renderer.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import '../../intelligent_ui/widgets/genui_interactions.dart';
 import 'plugin_slot_view.dart';
 
@@ -14,10 +15,13 @@ class PluginSlotStrip extends StatelessWidget {
     super.key,
     required this.renderer,
     required this.pluginIds,
-    this.slot = 'chat.footer',
+    this.slot = PluginSlotNames.sidebarFooter,
     this.onAsk,
     this.refreshSeconds = const <String, int>{},
     this.revision = 0,
+    this.revisions = const <String, int>{},
+    this.inputs = const <String, Object?>{},
+    this.inputsByPlugin = const <String, Map<String, Object?>>{},
   });
 
   final PluginRenderer renderer;
@@ -28,9 +32,21 @@ class PluginSlotStrip extends StatelessWidget {
   /// Bumped when a host event arrived; each slot asks its plugin again.
   final int revision;
 
+  /// Per-plugin revision overrides. An explicit invalidate moves one plugin's
+  /// contribution without waking its neighbours in the same slot.
+  final Map<String, int> revisions;
+
   /// Per-plugin cadence, from the manifest. A plugin that is absent renders
   /// once, which is the right default for a static strip.
   final Map<String, int> refreshSeconds;
+
+  /// What the host hands every contributor as `render(slot, inputs)`. For a
+  /// session slot this carries the conversation currently on screen.
+  final Map<String, Object?> inputs;
+
+  /// Per-plugin overrides of [inputs]. A conversation-scoped contribution gets
+  /// the conversation keys while a global one keeps [inputs] without them.
+  final Map<String, Map<String, Object?>> inputsByPlugin;
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +69,9 @@ class PluginSlotStrip extends StatelessWidget {
           pluginId: pluginIds[index],
           slot: slot,
           onAsk: onAsk,
-          revision: revision,
+          revision: revisions[pluginIds[index]] ?? revision,
           refreshSeconds: refreshSeconds[pluginIds[index]],
+          inputs: inputsByPlugin[pluginIds[index]] ?? inputs,
         ),
       );
     }

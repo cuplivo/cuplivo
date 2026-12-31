@@ -113,4 +113,23 @@ void main() {
       expect((content['content']! as Map)['assistant'], '好的');
     },
   );
+
+  test(
+    'the message conversation id survives a missing conversation object',
+    () async {
+      final events = <PluginUsageEvent>[];
+      final sub = PluginEvents.instance.generated.listen(events.add);
+      addTearDown(sub.cancel);
+
+      PluginEvents.instance.emitMessage(
+        assistantMessage(
+          usage: const TokenUsage(promptTokens: 10, completionTokens: 2),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(events.single.conversationId, 'c1');
+      expect(events.single.conversationTitle, isEmpty);
+    },
+  );
 }

@@ -304,6 +304,14 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
                   ),
                 ),
               ),
+            if (manifest.has(PluginCapabilities.footer))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  l10n.pluginConsentFooter,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
             const SizedBox(height: 12),
             _SectionLabel(l10n.pluginDetailData),
             ListTile(

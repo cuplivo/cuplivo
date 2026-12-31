@@ -6887,7 +6887,7 @@
   "pluginCapUsage": "Token sayılarını al",
   "pluginCapStorage": "Kendi verisini sakla",
   "pluginCapTools": "Modele araç sun",
-  "pluginCapFooter": "Altbilgide görün",
+  "pluginCapFooter": "Kenar çubuğunun altında, giriş alanının üstünde veya altında görün",
   "pluginCapPanel": "Kendi paneline sahip ol",
   "pluginCapSettings": "Ayar bölümü ekle",
   "pluginCapWorkspace": "Çalışma alanı sayfası aç",
@@ -6938,6 +6938,7 @@
   "pluginCreatorPromptSave": "Kaydet",
   "pluginConsentGeneratedBasic": "Her yanıtın sonunda bu turun token sayıları, sağlayıcı/model/asistan adları ve sohbet başlığı iletilir; mesaj metni iletilmez.",
   "pluginConsentGeneratedContent": "Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir.",
+  "pluginConsentFooter": "Kenar çubuğunun altında, giriş alanının üstünde veya altında görünebilir ve geçerli sohbetin kimliğini ve başlığını alır; mesaj metnini almaz.",
   "recycleBinKindPlugin": "Eklenti",
   "recycleBinDetailVersion": "Sürüm",
   "recycleBinRestorePluginConsent": "Eklenti kodu bildirdiği izinlerle çalışır, bu yüzden geri yüklemek için onayınız gerekir."

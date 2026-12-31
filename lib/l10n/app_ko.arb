@@ -6887,7 +6887,7 @@
   "pluginCapUsage": "토큰 수치 받기",
   "pluginCapStorage": "자체 데이터 저장",
   "pluginCapTools": "모델에 도구 제공",
-  "pluginCapFooter": "바닥글에 표시",
+  "pluginCapFooter": "사이드바 하단, 입력창 위 또는 아래에 표시",
   "pluginCapPanel": "자체 패널 사용",
   "pluginCapSettings": "설정 섹션 추가",
   "pluginCapWorkspace": "워크스페이스 페이지 열기",
@@ -6938,6 +6938,7 @@
   "pluginCreatorPromptSave": "저장",
   "pluginConsentGeneratedBasic": "매 응답이 끝날 때 이번 토큰 사용량, 공급자/모델/도우미 이름과 대화 제목을 받습니다. 메시지 본문은 받지 않습니다.",
   "pluginConsentGeneratedContent": "채팅 읽기 권한도 있으므로 이번 사용자 메시지와 응답 본문도 함께 받습니다.",
+  "pluginConsentFooter": "사이드바 하단, 입력창 위 또는 아래에 나타날 수 있으며 현재 대화의 id와 제목을 받습니다. 메시지 본문은 받지 않습니다.",
   "recycleBinKindPlugin": "플러그인",
   "recycleBinDetailVersion": "버전",
   "recycleBinRestorePluginConsent": "플러그인 코드는 선언된 권한으로 실행되므로 복원하려면 확인이 필요합니다."

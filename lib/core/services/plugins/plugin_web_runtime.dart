@@ -84,9 +84,24 @@ class PluginWebRuntime implements DisposableRuntime {
     final completer = Completer<PluginRenderMessage>();
     _renders[id] = completer;
     try {
-      await view.ready;
       try {
-        await view.evaluate(renderScript(id: id, slot: slot, inputs: inputs));
+        await view.ready.timeout(timeout);
+      } on TimeoutException {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId was not ready within ${timeout.inSeconds}s',
+        );
+      }
+      try {
+        await view
+            .evaluate(renderScript(id: id, slot: slot, inputs: inputs))
+            .timeout(timeout);
+      } on TimeoutException {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId did not take the render request within '
+          '${timeout.inSeconds}s',
+        );
       } catch (error) {
         // A view that was disposed under us answers the channel with
         // `MissingPluginException` (or a platform exception on the other
@@ -133,15 +148,30 @@ class PluginWebRuntime implements DisposableRuntime {
     final completer = Completer<Map<String, Object?>>();
     _tools[token] = completer;
     try {
-      await view.ready;
       try {
-        await view.evaluate(
-          invokeToolScript(
-            token: token,
-            name: name,
-            args: args,
-            context: context,
-          ),
+        await view.ready.timeout(timeout);
+      } on TimeoutException {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId was not ready within ${timeout.inSeconds}s',
+        );
+      }
+      try {
+        await view
+            .evaluate(
+              invokeToolScript(
+                token: token,
+                name: name,
+                args: args,
+                context: context,
+              ),
+            )
+            .timeout(timeout);
+      } on TimeoutException {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'plugin $pluginId did not take tool "$name" within '
+          '${timeout.inSeconds}s',
         );
       } catch (error) {
         throw PluginHostException(

@@ -149,10 +149,40 @@ class PluginProvider extends ChangeNotifier {
   /// get the content tier of a `generated` event.
   Set<String> _contentRecipients = const <String>{};
 
-  /// Bumped when a usage event reached at least one live page, so footer slots
-  /// redraw without waiting for their own cadence.
+  /// Total successful usage-event deliveries, kept as the compatibility
+  /// signal for callers that only need "an event was delivered"; the slots
+  /// themselves read the per-plugin counts through [slotRevision].
   int get generatedRevision => _generatedRevision;
   int _generatedRevision = 0;
+
+  /// Per-plugin successful delivery counts. One plugin's event must not move
+  /// another plugin's slots: a plugin whose own event is still queued (or
+  /// whose render is stalled) keeps its old revision until its delivery settles.
+  final Map<String, int> _pluginGenerated = <String, int>{};
+
+  /// Per plugin+slot counts from `cuplivo.ui.invalidate`. Kept apart from
+  /// [generatedRevision] so an explicit invalidate redraws the slot the plugin
+  /// named without redrawing every other slot in the app.
+  final Map<String, int> _slotInvalidations = <String, int>{};
+
+  /// What one plugin's contribution to [slot] reads as its revision. Only
+  /// this plugin's delivered events and this plugin+slot invalidate move it;
+  /// another plugin's delivery cannot redraw this surface.
+  int slotRevision(String pluginId, String slot) {
+    final generated = _pluginGenerated[pluginId] ?? 0;
+    final bumped = _slotInvalidations['$pluginId\u0000$slot'] ?? 0;
+    return generated + bumped;
+  }
+
+  /// The manifest's scope for one plugin's contribution to [slot]. An
+  /// uninstalled/unknown plugin, or a slot without an explicit scope, is the
+  /// conversation-scoped default.
+  PluginSlotScope slotScopeFor(String pluginId, String slot) {
+    for (final summary in installed) {
+      if (summary.id == pluginId) return summary.slotScope(slot);
+    }
+    return PluginSlotScope.conversation;
+  }
 
   StreamSubscription<PluginUsageEvent>? _eventsSub;
 
@@ -192,8 +222,10 @@ class PluginProvider extends ChangeNotifier {
 
   /// What "open this plugin's page" means on the surface that is asking.
   /// A selection action sets it for the duration of one tap, because a page
-  /// push needs a context and the provider has none.
-  void Function(String pluginId)? openPanel;
+  /// push needs a context and the provider has none. Returns false when the
+  /// surface can no longer open a page (for example its context has gone), so
+  /// the author gets a readable refusal rather than a success that did nothing.
+  bool Function(String pluginId)? openPanel;
 
   /// Closes an open panel/workspace for [pluginId], when the surface that owns
   /// it can. [reloadCode] calls this before replacing the document, so the user
@@ -396,7 +428,7 @@ class PluginProvider extends ChangeNotifier {
   Future<String> tryDraft({
     required PluginDraft draft,
     required PluginManifest manifest,
-    String slot = 'chat.footer',
+    String slot = PluginSlotNames.sidebarFooter,
     Map<String, Object?> inputs = const <String, Object?>{},
     Duration timeout = const Duration(seconds: 10),
   }) async {
@@ -534,30 +566,58 @@ class PluginProvider extends ChangeNotifier {
     final directory = _directory;
     if (directory == null) return;
     final labelled = _withNames(event);
-    var delivered = false;
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
+      var appended = false;
       try {
         await ledger.append(labelled);
         await _pruneOnce(pluginId, ledger, event.at);
+        appended = true;
       } catch (failure) {
         // A plugin that cannot take the record must not break the others.
         debugPrint('plugin $pluginId: usage append failed: $failure');
       }
+      // An event for a ledger that did not get this round would be a lie: the
+      // plugin would see it (and its own state) while its durable summary
+      // stays behind, then a later render would drop a round it never stored.
+      // The ledger is the truth, so this plugin simply does not get the event.
       final client = _client;
-      if (client != null &&
-          client.deliverGenerated(
-            pluginId,
-            labelled,
-            withContent: _contentRecipients.contains(pluginId),
-          )) {
-        delivered = true;
+      if (client != null && appended) {
+        unawaited(
+          client
+              .deliverGenerated(
+                pluginId,
+                labelled,
+                withContent: _contentRecipients.contains(pluginId),
+              )
+              .then(
+                (delivered) {
+                  if (!delivered || _disposed) return;
+                  // Each plugin's delivery is its own signal: one live page
+                  // stalling must not hold back another plugin's redraw. This
+                  // follows evaluate completion, not async event-handler
+                  // promises (those use cuplivo.ui.invalidate when done).
+                  _pluginGenerated[pluginId] =
+                      (_pluginGenerated[pluginId] ?? 0) + 1;
+                  _generatedRevision++;
+                  notifyListeners();
+                },
+                onError: (Object error, StackTrace stack) {
+                  debugPrint('plugin $pluginId: usage delivery failed: $error');
+                },
+              ),
+        );
       }
     }
-    if (delivered && !_disposed) {
-      _generatedRevision++;
-      notifyListeners();
-    }
+  }
+
+  /// `cuplivo.ui.invalidate(slot)` reached a live page: mark it dirty and let
+  /// the slot view redraw on the next frame. The gate already checked the slot
+  /// against the manifest and applied the 2 s throttle.
+  void _invalidateSlot(String pluginId, String slot) {
+    final key = '$pluginId\u0000$slot';
+    _slotInvalidations[key] = (_slotInvalidations[key] ?? 0) + 1;
+    if (!_disposed) notifyListeners();
   }
 
   /// One record with the display names it will carry into the ledger.
@@ -1030,6 +1090,10 @@ class PluginProvider extends ChangeNotifier {
       if (manifest == null) continue;
       if (!manifest.slots.any((spec) => spec.slot == slot)) continue;
       if (!await catalog.isEnabled(entry.id)) continue;
+      if (PluginSlotNames.sessionSlots.contains(slot) &&
+          !manifest.has(PluginCapabilities.footer)) {
+        continue;
+      }
       contributors.add(entry.id);
     }
     if (contributors.isEmpty) return contributors;
@@ -1205,7 +1269,11 @@ class PluginProvider extends ChangeNotifier {
           prompt: prompt,
         );
       },
-      openPanel: (pluginId) => openPanel?.call(pluginId),
+      openPanel: (pluginId) {
+        final open = openPanel;
+        if (open == null) return false;
+        return open(pluginId);
+      },
       // A plugin's own `cuplivo.log` reaches the console only if somebody
       // passes this; without it the sink was null and pages logged into a
       // hole exactly when they were failing.
@@ -1224,6 +1292,7 @@ class PluginProvider extends ChangeNotifier {
         }
         return refusal;
       },
+      invalidateSlot: _invalidateSlot,
     );
   }
 

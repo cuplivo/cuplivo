@@ -818,6 +818,7 @@ class ChatInputBar extends StatefulWidget {
     this.inputBackgroundOpacityDark =
         SettingsProvider.defaultChatInputBackgroundOpacityDark,
     this.groupSearch,
+    this.footer,
   });
 
   final Future<ChatInputSubmissionResult> Function(ChatInputData)? onSend;
@@ -895,6 +896,12 @@ class ChatInputBar extends StatefulWidget {
   final bool ocrActive;
   final VoidCallback? onToggleOcr;
   final String? conversationId;
+
+  /// An optional strip drawn at the very end of the bar's own [SafeArea], so a
+  /// footer slot stays clear of the home indicator and is measured with the
+  /// composer (the host keys this whole subtree as `inputBarKey`). Null on the
+  /// subagent editor and in tests that do not mount the plugin layer.
+  final Widget? footer;
 
   /// Subtasks use the same editor, microphone and submit path as the main chat.
   /// Their model, tools and conversation controls belong to the parent.
@@ -5371,6 +5378,7 @@ class _ChatInputBarState extends State<ChatInputBar>
                   ],
                 ),
               ),
+              if (widget.footer != null) widget.footer!,
             ],
           ),
         ),

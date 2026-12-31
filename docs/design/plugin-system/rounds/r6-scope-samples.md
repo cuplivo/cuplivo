@@ -10,7 +10,7 @@
 
 | # | 样例 | 用到的槽位/能力 | 难度 | 卡在哪 |
 | --- | --- | --- | --- | --- |
-| 1 | `cpl-token-ratio` | `chat.footer`、`chat.read`、`usage`、`storage` | **低** | 已在探针里端到端跑通 |
+| 1 | `cpl-token-ratio` | `sidebar.footer`、`chat.read`、`usage`、`storage` | **低** | 已在探针里端到端跑通 |
 | 2 | `cpl-reading-mode` | `chat.message.actions` | **低** | 需要知道 v3 的阅读模式到底改了哪些排版（见 §4） |
 | 3 | `cpl-new-words` | `selection.actions`、`panel.page`、`chat.read`、`net` | 中 | 查词数据源（离线词典 / 在线 API）没定 |
 | 4 | `cpl-abyss` | `theme.tokens` | 中 | 要先把主题闭包拆成 `themeDecorators` |
@@ -26,7 +26,7 @@
 
 - 首发：`cpl-hello`（内置，什么都不做，只证明能装能渲染）、`cpl-token-ratio`、
   `cpl-new-words`、`cpl-reading-mode`。
-- 覆盖的接口：`chat.footer`、`selection.actions`、`chat.message.actions`、`panel.page`、
+- 覆盖的接口：`sidebar.footer`、`selection.actions`、`chat.message.actions`、`panel.page`、
   `tools`、`storage`、`chat.read`、`net`。
 - 后 6 个在 P3/P4 按上表顺序做，每个单独可发布。
 

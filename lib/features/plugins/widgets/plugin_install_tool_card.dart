@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../core/services/plugins/plugin_manifest.dart';
 import 'plugin_capability_labels.dart';
 
 /// The expanded body of a pending `plugin_install` call.
@@ -93,6 +94,13 @@ class PluginInstallToolBody extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          if (capabilities.contains(PluginCapabilities.footer))
+            _Line(
+              icon: Lucide.info,
+              text: l10n.pluginConsentFooter,
+              color: theme.hintColor,
+              style: small.copyWith(color: theme.hintColor),
             ),
           if (roles.isNotEmpty)
             _Line(

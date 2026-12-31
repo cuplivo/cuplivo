@@ -117,6 +117,12 @@ class PluginEvents {
     // components must not overlap, so miss = prompt - cacheRead.
     final cacheRead = usage.cachedTokens;
     final miss = (usage.promptTokens - cacheRead).clamp(0, 1 << 30);
+    // The message's own conversation id is authoritative: a draft or temporary
+    // conversation may not be in the persisted cache when this fires, and an
+    // event that lost its id would be filed under "".
+    final conversationId = message.conversationId.isNotEmpty
+        ? message.conversationId
+        : (conversation?.id ?? '');
     _controller.add(
       PluginUsageEvent(
         at: message.timestamp,
@@ -126,7 +132,7 @@ class PluginEvents {
         modelName: message.modelId,
         assistantId: conversation?.assistantId,
         assistantName: null,
-        conversationId: conversation?.id ?? '',
+        conversationId: conversationId,
         conversationTitle: conversation?.title ?? '',
         inputTokens: miss,
         outputTokens: usage.completionTokens,

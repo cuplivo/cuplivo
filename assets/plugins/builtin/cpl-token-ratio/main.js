@@ -56,12 +56,14 @@ function fmtCountdown(seconds) {
 // that. Reading the day's detail records used to overflow the old kernel's
 // 64 KiB reply buffer once a user had enough of them.
 //
-// A generated event carries this round's numbers too. They are kept in memory
-// only: the durable record is the host's ledger, and the count in its summary
-// is what tells the next render whether the event is already in it. No event
-// means no write; a reload reads the ledger exactly as before.
+// A generated event carries this round's numbers too, but the host always
+// appends this plugin's ledger before it delivers the event. The summary is
+// therefore the truth whenever it exists: it already includes every event this
+// page has seen, so adding pending on top would count the same round twice.
+// (The old count-diff dedupe missed the case where a timer render ran after the
+// ledger write but before the event arrived.) Pending is only a fallback for a
+// summary the store does not have yet; a reload reads the ledger as before.
 var pending = { input: 0, output: 0, cacheRead: 0, total: 0 };
-var lastLedgerCount = -1;
 
 function zeroPending() {
   pending = { input: 0, output: 0, cacheRead: 0, total: 0 };
@@ -84,18 +86,12 @@ async function todayTotals(clock) {
   var day = clock.localDate || '';
   var summary = await cuplivo.store('get', 'ledger/' + day + '.sum.json');
   if (summary && typeof summary === 'object') {
-    var count = Number(summary.count) || 0;
-    if (count > lastLedgerCount) {
-      // The host already folded this round into the ledger; adding the event
-      // here as well would count it twice.
-      lastLedgerCount = count;
-      zeroPending();
-    }
+    zeroPending();
     return {
-      input: (Number(summary.input) || 0) + pending.input,
-      output: (Number(summary.output) || 0) + pending.output,
-      cacheRead: (Number(summary.cacheRead) || 0) + pending.cacheRead,
-      total: (Number(summary.total) || 0) + pending.total
+      input: Number(summary.input) || 0,
+      output: Number(summary.output) || 0,
+      cacheRead: Number(summary.cacheRead) || 0,
+      total: Number(summary.total) || 0
     };
   }
   return {

@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | 1 | 首发范围（阅读模式怎么复刻附在评论里即可） | `rounds/r6-scope-samples.md` | 首发 3 个 + hello，其余按 P3/P4 逐批 |
 | 2 | 插件列表：紧凑列表 vs 卡片分组 | `rounds/u1-a-compact-list.html` / `u1-b-cards.html` | 紧凑列表 |
-| 3 | 页脚位置：输入框上方 vs 贴屏幕底 | `rounds/u3-a-footer-above.html` / `u3-b-footer-below.html` | 输入框上方（键盘弹起时仍可见） |
+| 3 | 页脚位置 | — | 已由 #1187 方案 A 落定：侧栏底部、输入框上方、输入框下方三处，见 [`chat-slots.md`](chat-slots.md) |
 
 已定：运行时（乙，常驻 isolate）、清单与槽位契约（16 能力 / 11 槽位 / 三种形状）。
 U2（安装授权卡）与 U4（面板/WebView 页面）只是过目，没有选项要选。
@@ -29,6 +29,7 @@ U2（安装授权卡）与 U4（面板/WebView 页面）只是过目，没有选
 | [`pseudocode.md`](pseudocode.md) | 核心伪代码 v3：dispatch 路径、ABI、前置库六条规则、槽位状态机、能力收口、工具桥、数据、失败模式 | 已定 |
 | [`implementation-plan.md`](implementation-plan.md) | P0 移植计划：逐文件处置、`desktop_tab` 陷阱、依赖与二进制、7 处自相矛盾、测试缺口、顺序 | 待批 |
 | [`events-and-refresh.md`](events-and-refresh.md) | 事件白名单、攒批投递、invalidate 节流、丢失语义（issue 第 8 条） | 待批 |
+| [`chat-slots.md`](chat-slots.md) | 三个会话槽位的位置、inputs、切会话/刷新语义、`cuplivo.ui.invalidate` 与 `footer` 能力口径 | 已定（#1187 方案 A） |
 | [`creator-mode.md`](creator-mode.md) | 四个 Creator 工具的契约与安全边界（issue 第 6 条） | 待批 |
 | [`tool-result-card.md`](tool-result-card.md) | 工具结果的入口声明、结果 JSON、宿主只渲染的边界 | 已定 |
 | [`follow-ups.md`](follow-ups.md) | 11 条推迟项，每条写清接缝在哪个文件/类型、什么信号说明该做了 | 已定（你要求的） |

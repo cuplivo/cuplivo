@@ -41459,10 +41459,10 @@ abstract class AppLocalizations {
   /// **'Offer tools to the model'**
   String get pluginCapTools;
 
-  /// Plugin detail page: pluginCapFooter.
+  /// Capability label on the plugin detail page and the install card: the plugin can contribute to sidebar.footer, composer.header and composer.footer, which are tied to the conversation on screen.
   ///
   /// In en, this message translates to:
-  /// **'Appear in the footer'**
+  /// **'Appear at the sidebar bottom, above or below the composer'**
   String get pluginCapFooter;
 
   /// Plugin detail page: pluginCapPanel.
@@ -41764,6 +41764,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Because it can also read chats, it additionally receives this round\'s user message and reply text.'**
   String get pluginConsentGeneratedContent;
+
+  /// Consent line when a plugin declares footer: where the session slots appear and that render() receives the current conversation's id and title, without message text.
+  ///
+  /// In en, this message translates to:
+  /// **'It can appear in the sidebar footer, above the input or below it, and receives the current conversation\'s id and title; never its messages.'**
+  String get pluginConsentFooter;
 
   /// Kind label on a recycle-bin entry that is an installed plugin's code folder: the folder was replaced by an update or removed with the plugin, and it can be put back from here.
   ///

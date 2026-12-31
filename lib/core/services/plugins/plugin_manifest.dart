@@ -154,8 +154,8 @@ class PluginToolCardSpec {
 
 /// The eleven slots a plugin may contribute to (frozen in round 4+5).
 abstract final class PluginSlotNames {
-  static const String chatFooter = 'chat.footer';
   static const String composerHeader = 'composer.header';
+  static const String composerFooter = 'composer.footer';
   static const String messageActions = 'chat.message.actions';
   static const String selectionActions = 'selection.actions';
 
@@ -170,8 +170,8 @@ abstract final class PluginSlotNames {
   static const String chatWebview = 'chat.webview';
 
   static const Set<String> all = {
-    chatFooter,
     composerHeader,
+    composerFooter,
     messageActions,
     selectionActions,
     composerActions,
@@ -183,12 +183,40 @@ abstract final class PluginSlotNames {
     chatWebview,
   };
 
+  /// Slots that are tied to the conversation currently on screen. Their render
+  /// inputs carry the conversation's id and title, and contributing to one
+  /// requires the `footer` capability.
+  static const Set<String> sessionSlots = {
+    sidebarFooter,
+    composerHeader,
+    composerFooter,
+  };
+
   /// Slots whose content is a list of actions rather than a GenUI tree.
   static const Set<String> actionSlots = {
     messageActions,
     selectionActions,
     composerActions,
   };
+}
+
+/// How one slot contribution relates to the conversation on screen.
+///
+/// Only session slots use this. `conversation` (the default) receives the
+/// current conversation's id and title and is redrawn as a new surface when it
+/// changes; `global` is independent of the conversation: it receives no such
+/// keys and its surface stays alive (and is not re-rendered) across switches.
+enum PluginSlotScope {
+  conversation,
+  global;
+
+  static PluginSlotScope? tryParse(Object? raw) {
+    if (raw is! String) return null;
+    for (final value in values) {
+      if (value.name == raw) return value;
+    }
+    return null;
+  }
 }
 
 /// One action a plugin offers in an action-shaped slot.
@@ -244,6 +272,7 @@ final class PluginSlotSpec {
     this.titles = const <String, String>{},
     this.refreshSeconds = 0,
     this.actions = const <PluginActionSpec>[],
+    this.scope = PluginSlotScope.conversation,
   });
 
   final String slot;
@@ -253,6 +282,11 @@ final class PluginSlotSpec {
   /// an explicit invalidation".
   final int refreshSeconds;
   final List<PluginActionSpec> actions;
+
+  /// Conversation scope (the default) gets the current conversation's id and
+  /// title and is a new surface on a switch; global scope gets neither and
+  /// keeps its surface across a switch.
+  final PluginSlotScope scope;
 
   String title([String locale = 'en']) {
     return PluginManifest._lookup(titles, locale) ?? '';
@@ -917,6 +951,19 @@ class PluginManifest {
             errors.add('duplicate slot: $name');
             continue;
           }
+          var scope = PluginSlotScope.conversation;
+          final rawScope = rawSlot['scope'];
+          if (rawScope != null) {
+            final parsed = PluginSlotScope.tryParse(rawScope);
+            if (parsed == null) {
+              errors.add(
+                '$name: unknown scope "$rawScope" '
+                '(expected "global" or "conversation")',
+              );
+            } else {
+              scope = parsed;
+            }
+          }
           final titles = _localeMap(rawSlot['title']);
           var refresh = 0;
           final refreshSpec = rawSlot['refresh'];
@@ -966,6 +1013,7 @@ class PluginManifest {
               titles: titles,
               refreshSeconds: refresh,
               actions: actions,
+              scope: scope,
             ),
           );
         }
@@ -989,6 +1037,16 @@ class PluginManifest {
           }
           prompts.add(PluginPromptSpec(id: id, text: text));
         }
+      }
+    }
+    // Every session slot shows the current conversation's id and title, so it
+    // is the same footer capability the author already asks for to appear
+    // there; the manifest rule keeps a slot from riding a grant it never
+    // declared.
+    for (final spec in slots) {
+      if (PluginSlotNames.sessionSlots.contains(spec.slot) &&
+          !capabilities.contains(PluginCapabilities.footer)) {
+        errors.add('${spec.slot} requires the "footer" capability');
       }
     }
     // Prompt fragments are not a runtime grant: they are declared in the

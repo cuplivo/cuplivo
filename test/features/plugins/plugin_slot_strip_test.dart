@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _TextRenderer implements PluginRenderer {
   int calls = 0;
+  final List<Map<String, Object?>> received = <Map<String, Object?>>[];
+  final List<String> renderedPluginIds = <String>[];
 
   @override
   Future<String> render(
@@ -15,6 +17,8 @@ class _TextRenderer implements PluginRenderer {
     Map<String, Object?> inputs = const <String, Object?>{},
   }) async {
     calls++;
+    renderedPluginIds.add(pluginId);
+    received.add(Map<String, Object?>.of(inputs));
     return '''
 ui 1 catalog "kelivo.native/1"
 root = Text(text="$pluginId")
@@ -111,5 +115,85 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 10));
     expect(renderer.calls, 2);
+  });
+
+  testWidgets('the strip hands every contributor the slot inputs', (
+    tester,
+  ) async {
+    final renderer = _TextRenderer();
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: renderer,
+          pluginIds: const ['cpl-a', 'cpl-b'],
+          inputs: const <String, Object?>{
+            'conversationId': 'conv-1',
+            'conversationTitle': 'Title',
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(renderer.received, hasLength(2));
+    for (final inputs in renderer.received) {
+      expect(inputs['conversationId'], 'conv-1');
+      expect(inputs['conversationTitle'], 'Title');
+    }
+  });
+
+  testWidgets('per-plugin inputs override only the named contributor', (
+    tester,
+  ) async {
+    final renderer = _TextRenderer();
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: renderer,
+          pluginIds: const ['cpl-global', 'cpl-conversation'],
+          inputs: const <String, Object?>{'shared': true},
+          inputsByPlugin: const <String, Map<String, Object?>>{
+            'cpl-conversation': <String, Object?>{
+              'shared': true,
+              'conversationId': 'conv-1',
+            },
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(renderer.received, hasLength(2));
+    expect(renderer.received[0], <String, Object?>{'shared': true});
+    expect(renderer.received[1], <String, Object?>{
+      'shared': true,
+      'conversationId': 'conv-1',
+    });
+  });
+
+  testWidgets('a per-plugin revision reloads only that plugin', (tester) async {
+    final renderer = _TextRenderer();
+    Widget strip(Map<String, int> revisions) => wrap(
+      PluginSlotStrip(
+        renderer: renderer,
+        pluginIds: const ['cpl-a', 'cpl-b'],
+        revisions: revisions,
+      ),
+    );
+    await tester.pumpWidget(strip(const {'cpl-a': 0, 'cpl-b': 0}));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(renderer.renderedPluginIds, ['cpl-a', 'cpl-b']);
+
+    await tester.pumpWidget(strip(const {'cpl-a': 0, 'cpl-b': 1}));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(renderer.renderedPluginIds, [
+      'cpl-a',
+      'cpl-b',
+      'cpl-b',
+    ], reason: "another plugin's revision change must not reload cpl-a");
   });
 }

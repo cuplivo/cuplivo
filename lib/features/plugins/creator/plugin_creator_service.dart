@@ -127,9 +127,10 @@ class PluginCreatorService {
 
   Future<String> _try(String conversationId, Map<String, dynamic> args) async {
     final draftId = '${args['draftId'] ?? ''}';
-    final slot = '${args['slot'] ?? 'chat.footer'}';
-    if (slot != 'chat.footer') {
-      return 'error · only the chat.footer slot can be tried';
+    final slot = '${args['slot'] ?? PluginSlotNames.sidebarFooter}';
+    if (!PluginSlotNames.sessionSlots.contains(slot)) {
+      return 'error · slot must be sidebar.footer, composer.header or '
+          'composer.footer';
     }
     final drafts = await provider.drafts();
     final draft = await drafts.open(draftId, conversationId: conversationId);

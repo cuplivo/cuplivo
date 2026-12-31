@@ -229,6 +229,15 @@ void main() {
       expect(pluginWebShim, contains('ready: readyPromise'));
     });
 
+    test('the shim exposes the ui channel it promises', () {
+      expect(shimVersion, 5);
+      expect(pluginWebShim, contains('ui: {'));
+      expect(pluginWebShim, contains('open_panel: function'));
+      expect(pluginWebShim, contains('invalidate: function'));
+      expect(pluginWebShim, contains("action: 'invalidate'"));
+      expect(pluginWebShim, contains("action: 'open_panel'"));
+    });
+
     test('the theme block is one element the host can rewrite', () {
       final tokens = <String, String>{
         for (final name in PluginSandbox.themeVariables) name: '#123456',

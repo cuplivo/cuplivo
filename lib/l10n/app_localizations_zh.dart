@@ -22722,7 +22722,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginCapTools => '向模型提供工具';
 
   @override
-  String get pluginCapFooter => '出现在页脚';
+  String get pluginCapFooter => '出现在侧栏底部、输入框上方或下方';
 
   @override
   String get pluginCapPanel => '拥有独立面板';
@@ -22885,6 +22885,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
+
+  @override
+  String get pluginConsentFooter =>
+      '可以出现在侧栏底部、输入框上方或下方，并会收到当前会话的 id 与标题；不含消息正文。';
 
   @override
   String get recycleBinKindPlugin => '插件';
@@ -45614,7 +45618,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get pluginCapTools => '向模型提供工具';
 
   @override
-  String get pluginCapFooter => '出现在页脚';
+  String get pluginCapFooter => '出现在侧栏底部、输入框上方或下方';
 
   @override
   String get pluginCapPanel => '拥有独立面板';
@@ -45777,6 +45781,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get pluginConsentGeneratedContent => '同时授权读取聊天，因此还会收到这一轮的用户消息与回复正文。';
+
+  @override
+  String get pluginConsentFooter =>
+      '可以出现在侧栏底部、输入框上方或下方，并会收到当前会话的 id 与标题；不含消息正文。';
 
   @override
   String get recycleBinKindPlugin => '插件';
@@ -68699,7 +68707,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get pluginCapTools => '向模型提供工具';
 
   @override
-  String get pluginCapFooter => '出現在頁尾';
+  String get pluginCapFooter => '出現在側欄底部、輸入框上方或下方';
 
   @override
   String get pluginCapPanel => '擁有獨立面板';
@@ -68862,6 +68870,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get pluginConsentGeneratedContent => '同時授權讀取聊天，因此還會收到這一輪的使用者訊息與回覆內文。';
+
+  @override
+  String get pluginConsentFooter =>
+      '可以出現在側欄底部、輸入框上方或下方，並會收到目前對話的 id 與標題；不含訊息內文。';
 
   @override
   String get recycleBinKindPlugin => '外掛';

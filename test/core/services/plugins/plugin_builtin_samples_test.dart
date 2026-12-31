@@ -139,6 +139,26 @@ void main() {
     expect(page, contains('cuplivo:panel-open'));
   });
 
+  test('the footer samples target the sidebar footer', () {
+    for (final entry in <String, String>{
+      'cpl-hello': '0.1.2',
+      'cpl-token-ratio': '0.2.9',
+    }.entries) {
+      final manifest = PluginManifest.fromJson(
+        (jsonDecode(
+                  File(
+                    p.join(root.path, entry.key, 'plugin.json'),
+                  ).readAsStringSync(),
+                )
+                as Map)
+            .cast<String, Object?>(),
+      );
+      expect(manifest.version, entry.value);
+      expect(manifest.slots.single.slot, 'sidebar.footer');
+      expect(manifest.slots.single.scope, PluginSlotScope.global);
+    }
+  });
+
   test(
     'every sample composes a document that loads its entry exactly once',
     () async {

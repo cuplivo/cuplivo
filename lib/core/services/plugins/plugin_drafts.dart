@@ -529,7 +529,11 @@ class PluginDrafts {
         'contributes': {
           'slots': [
             {
-              'slot': 'chat.footer',
+              'slot': PluginSlotNames.sidebarFooter,
+              // The starter shows a clock, so it is independent of the chat;
+              // delete this line or set "conversation" to receive the session
+              // inputs and redraw on a switch.
+              'scope': 'global',
               'refresh': {'visibleEverySec': 60},
             },
           ],
@@ -540,7 +544,11 @@ class PluginDrafts {
   }
 
   static const String _footerEntry = r'''
-// One line in the chat footer. Replace the text with what the plugin shows.
+// One line at the bottom of the sidebar. Replace the text with what the plugin
+// shows. The manifest declares this slot with "scope": "global": render() gets
+// no conversationId/conversationTitle and this surface survives conversation
+// switches. Switch the manifest slot to "conversation" if you need the current
+// conversation's id and title.
 async function render(slot, inputs) {
   var now = await cuplivo.clock();
   return [

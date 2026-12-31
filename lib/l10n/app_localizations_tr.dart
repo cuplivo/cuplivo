@@ -24381,7 +24381,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginCapTools => 'Modele araç sun';
 
   @override
-  String get pluginCapFooter => 'Altbilgide görün';
+  String get pluginCapFooter =>
+      'Kenar çubuğunun altında, giriş alanının üstünde veya altında görün';
 
   @override
   String get pluginCapPanel => 'Kendi paneline sahip ol';
@@ -24554,6 +24555,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get pluginConsentGeneratedContent =>
       'Sohbetleri okuma izni de olduğu için bu turdaki kullanıcı mesajı ve yanıt metni de iletilir.';
+
+  @override
+  String get pluginConsentFooter =>
+      'Kenar çubuğunun altında, giriş alanının üstünde veya altında görünebilir ve geçerli sohbetin kimliğini ve başlığını alır; mesaj metnini almaz.';
 
   @override
   String get recycleBinKindPlugin => 'Eklenti';

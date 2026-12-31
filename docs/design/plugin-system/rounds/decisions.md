@@ -52,6 +52,8 @@
 | I-1167 | 被覆盖的插件旧副本去哪 | **A｜并入回收站**为一条 `pluginFolder` 条目，退役 `<plugins>/.trash/` 与「最近五次」 | `plugin_catalog.dart` 的 `_preserveCode`、`plugin_folder_policy.dart`、`recycle_service.dart`；`rounds/i1167-a-unify-into-bin.md` |
 | I-1168 | 插件文件夹被删，同步为何不跟着删 | **B｜让「缺席」可读**：停掉行 digest 的抖动、两份清单一致才推进 checkpoint、`deleteBusinessRow` 补插件分支、blob 落地后重载页面 | `plugin_provider.dart`、`sync_engine.dart`、`main.dart` 的 reloader；`rounds/i1168-b-absence-readable.md` |
 | I-1172 | 改一个已安装插件从哪儿开始 | **A｜从已装副本起草**（`plugin_new {from}`）：改草稿不审批，`plugin_try` 试跑，一次 `plugin_install` 重设基线 | `plugin_drafts.dart` 的 `seedFromInstalled`；`creator-tools.md` §4；`rounds/i1172-a-redraft.md` |
+| #1187 | 会话槽位的命名、上下文与刷新 | **A｜侧栏底 + 输入框上/下**：三处会话槽位；`footer` 能力门；inputs 带当前会话 id/标题；切会话为新 surface；生成事件 evaluate 后才 bump；`cuplivo.ui.invalidate` 只标脏 | `chat-slots.md`；`rounds/i1187-conversation-slots.md`；`PluginSlotView/Strip/FooterSlot`；`PluginProvider/PluginWebClient`；ARB 文案 |
+| #1187-A | 槽位刷新作用域 | **A｜按作用域分流**（clarity-myazmt1d-17d97c）：`contributes.slots[].scope` 取 `"conversation"`（默认）或 `"global"`；global 不收会话 id/标题、切会话不重渲染/不 loading；内置用量与 hello 样例改 global | `plugin_manifest.dart`、`plugin_summary.dart`、`plugin_provider.dart`、`plugin_footer_slot.dart`/`plugin_slot_strip.dart`；`chat-slots.md`；`rounds/i1187-conversation-slots.md` |
 | Device-Name | 局域网配对里那台设备叫什么 | **A′｜本机取真名，hello 镜像给对端**（判 revise 后选定）：不做改名入口，对端名字用已有的重命名 | `sync_device_name.dart`、`sync_identity.dart` 的 heal、`sync_engine.dart` 的 `_refreshPeerName`；`design/device-name/` |
 | Sync-Provider | provider 行的冲突，以及「被拒也算收下」 | **待定**：普查后重开（把本机运行状态搬出这一行 vs 按字段三方合并），用户「之后再考虑」 | `design/sync-provider-merge/` 的 a/b/b2/b3/b4 |
 
@@ -284,6 +286,10 @@ Kelivo 兼容归档是 `chatbox-backup` 格式（`BackupArchiveFormat`，当前�
 ## 轮 U-Footer｜常驻 footer 放侧栏底部
 
 原定在输入框上方（U3-A），改为**助手/话题栏底部**，两行：
+
+> #1187 方案 A 之后：三处分别是侧栏底部（`sidebar.footer`）、输入框上方
+> （`composer.header`）与输入框下方（`composer.footer`）；本轮的侧栏底部形态与
+> 两行内容仍是 `sidebar.footer` 的默认样例，U3 的“二选一”作废。
 
 ```
 今日 16.2M tokens
@@ -892,3 +898,71 @@ macOS/iOS 每插件端口 + `incognito` 的 `WKWebsiteDataStore.nonPersistent()`
 **将来**：真有插件需要安全上下文 API 再重开；首选 G-B（asset loader / `WebViewAssetLoader`，
 不开 socket）或更小的方案；Windows 插件 WebView2 profile 隔离也仍是记录在案的后续项。
 
+## #1187｜会话槽位与作者 API（2026-12-31，方案 A）
+
+**结论**：接受方案 A（`chat-slots.md`）。`sidebar.footer` / `composer.header` /
+`composer.footer` 三个会话槽位替代只出现在侧栏的 `chat.footer`；11 个槽位名数量不变。
+`composer.header` / `composer.footer` 挂在 `inputBarKey` 的测量子树里（输入栏上/下），
+多选时随输入栏隐藏；`sidebar.footer` 在 `SideDrawer` 自己的底部列里、不计入
+`inputBarHeight`，移动多选时隐藏、桌面多选保持现状。
+
+**契约**：有当前会话时 `render(slot, inputs)` 收到 `{conversationId,
+conversationTitle}`，无会话时省略两键；不写进 `cuplivo.context()`，default
+runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树立即隐藏、controller
+替换、迟到响应按 epoch 丢弃）；同一会话的 revision/定时/事件刷新保留 controller
+与输入状态。runtime key 保持 default，不按会话重建 WebView。贡献这三个槽位要求
+`footer`（既有规则同时要求 `storage`）；`chat.read` 不扩，能力仍是 17 个。
+
+**事件时序**：生成事件先写账本，再送进每个 live 页面；该插件所有 live 页面的批次
+`evaluate` 真正结束后才 bump 该插件的槽位 revision（`generatedRevision` 仅保留为全局
+兼容计数）并通知槽位；没有 live runtime 不
+新建页面、不补发、不 bump。**这只保证事件 handler 的同步部分执行**：`emitBatch`
+不 await handler 返回的 Promise，async handler 在 `await` 之后更新状态时，必须在完成
+后调用 `cuplivo.ui.invalidate(slot)` 请求重画。`cpl-token-ratio` 的 handler 是同步的，
+其 summary 在事件送达前已包含本轮，所以 footer 重画后不再重复计数（见
+`rounds/i1187-conversation-slots.md`）。
+某插件账本 append 失败时该插件不收到这条事件（日志记录），避免事件与账本 summary 分裂。
+每个插件的交付独立 bump/通知（不等待其它插件），各插件有独立的 `slotRevision`，
+B 的交付不会改变 A 的槽位 revision；render 路径的 ready/evaluate 有界
+超时，卡死页面不会冻结其它插件或其它槽位的 revision；首次加载的 `catalog.read` /
+`mountView` / `documentFor` / `runtime.load` 也在同一个 `timeout` 内有界失败并清理 view；
+`plugin_try` 的 draft 加载同样受 10s 预算约束并释放 view。
+
+**作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
+必须在 `manifest.contributes.slots` 且必须是有宿主重渲染消费者的三个会话槽位，否则
+拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
+`ok:true,result:false`；只标脏，下一帧只重渲染该插件在该槽位的 surface，不重载文档、
+不重建 WebView。已挂载但被遮住的槽位仍会重渲染；未挂载的 revision 保留到下次挂载。
+同通道暴露 `cuplivo.ui.open_panel()`：只有当前表面有真实 opener 且插件确有页面
+（manifest.ui 非空）才成功，否则返回可读 `ok:false` 错误，不假成功；选中文字动作的
+opener 在弹层结束时清除、且只接受该插件 id（同插件其它 surface 在弹层期间的共享是
+已知边界）；shim 版本 5。
+
+**作者工具与文档**：`plugin_try` 的 enum/白名单/默认槽位、footer 草稿模板、creator
+prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`，更新
+`CONTEXT.md`、`r5`/`r45` 槽位表、`events-and-refresh.md` 与 consent 文案（7 份 ARB）；
+`plugin_install` 审批卡与插件详情页也显示 `pluginConsentFooter` 披露。
+内置样例 `cpl-hello` 0.1.1、`cpl-token-ratio` 0.2.8 迁到 `sidebar.footer`。
+
+**不在本轮**：`conversation.changed` 事件、向 inputs 加消息条数/用量/正文、按会话建
+runtime、数据库 schema 或同步协议改动、右侧话题栏重复挂 footer。
+
+## #1187-A｜槽位作用域（2026-12-31，clarity-myazmt1d-17d97c，方案 A）
+
+**结论**：接受“按插件作用域分流”。`contributes.slots[]` 增加可选
+`"scope": "global" | "conversation"`，会话槽位缺省为 `conversation`，其他值在清单
+校验时拒绝。
+
+- `conversation`：依赖当前会话，收到 `{conversationId, conversationTitle}`（无会话
+  时省略）；切会话/标题变化是新 surface（旧树立即隐藏、controller 替换、迟到响应
+  丢弃）。
+- `global`：不依赖当前会话，不传 `conversationId/title`；切会话 inputs 不变，
+  `PluginSlotView` 不 reload、不 dispose、不显示 loading，controller / JS runtime /
+  定时器状态保留；只有定时、`generated` 事件或 `cuplivo.ui.invalidate` 才重画。
+- scope 经 `PluginSlotSpec` → `PluginSummary.slotScopes` → `PluginProvider.slotScopeFor`
+  到 `PluginFooterSlot` 的 per-plugin inputs（`PluginSlotStrip.inputsByPlugin`）。非会话
+  槽位（`selection.actions` 等）不受影响。
+- 内置样例 `cpl-hello` 0.1.2、`cpl-token-ratio` 0.2.9 的 `sidebar.footer` 声明
+  `"scope": "global"`；creator prompt / `plugin_try` / footer 草稿模板同步说明 scope。
+- 授权口径：`conversation` 槽位仍按 `pluginConsentFooter` 披露 id/title；`global`
+  不接收这些数据。本轮按用户指示不改 ARB 文案。

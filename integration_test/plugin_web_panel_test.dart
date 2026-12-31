@@ -100,7 +100,7 @@ void main() {
     Future<String> renderNow() async {
       late String source;
       await tester.runAsync(() async {
-        final pending = client.render(_pluginId, slot: 'chat.footer');
+        final pending = client.render(_pluginId, slot: 'sidebar.footer');
         var done = false;
         Object? failure;
         unawaited(

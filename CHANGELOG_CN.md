@@ -1,5 +1,21 @@
 # 更新日志
 
+## [Unreleased]
+
+> ⚠️ **插件仍属实验性**：它依赖的宿主接口会在 Cuplivo 版本间变化，升级 Cuplivo 后插件可能需要更新才能继续工作。
+
+### 新增
+
+- **插件作者 API**：`cuplivo.ui.invalidate(slot)` 把已声明的槽位标脏，宿主在下一帧重画（同一插件同一槽位 ≥2 秒节流）；同一通道暴露 `cuplivo.ui.open_panel()`，只有宿主有真实页面 opener 时才成功
+
+### 变更
+
+- **会话插件槽位**：插件可出现在 `sidebar.footer`、`composer.header`（输入框上方）与 `composer.footer`（输入框下方）；三个会话槽位要求 `footer` 能力，并会收到当前会话的 id 与标题（不含消息正文）。切会话立即作为新 surface 重渲染，同一会话的刷新保留插件局部 UI 状态
+- **插件槽位作用域**：槽位可声明 `"scope": "conversation"`（默认）或 `"global"`；global 贡献不接收会话 id 与标题，切会话时保留已渲染的 surface。内置用量与 hello 样例改为 global
+- **插件刷新时序**：回复结束的事件先送到 live 页面，再让槽位重渲染；内置用量样例不再重复计数
+- **插件事件处理器**：handler 返回的 Promise 不会被宿主 await；async handler 必须在异步工作完成后调用 `cuplivo.ui.invalidate(slot)` 请求重画。首次页面创建/加载现在会在渲染超时内失败，不再无限挂起
+- **插件槽位/事件隔离**：每个插件有自己的槽位 revision，别的插件事件不会让它重画；队列溢出事件的 waiter 等下一批 evaluate 后才 settle；`invalidate` 只接受三个会话槽位；`open_panel` 要求插件确有页面；creator 草稿加载遵守时间预算
+
 ## [6.6.0] - 2026-12-29
 
 > ⚠️ 从 v5 升级而来的用户仍需**重新配对**。

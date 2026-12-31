@@ -8,7 +8,7 @@
 
 ```
 UI 线程                     PluginRuntimeHost（每插件一个 actor）      isolate（常驻）              Lua
-  │ 需要 chat.footer               │                                    │                        │
+  │ 需要 sidebar.footer            │                                    │                        │
   │──────────────────────────────>│ 已有运行中的 actor？                │                        │
   │                               │  否 → spawn + init 一次（≈220 ms） │                        │
   │                               │      ────────────────────────────>│ _initialize             │
@@ -57,7 +57,7 @@ function render_footer(ctx)
       { type = 'Progress', label = '缓存命中', value = u.cacheHitRatio or 0 },
       { type = 'Switch', id = 'showCache', label = '显示缓存', value = true },
       { type = 'Button', id = 'apply', label = '应用',
-        action = { id = 'apply', payload = { slot = 'chat.footer' } } },
+        action = { id = 'apply', payload = { slot = 'sidebar.footer' } } },
     },
   }
 end
@@ -105,7 +105,7 @@ final c = UiSurfaceController(
   owner: UiSurfaceOwner(revisionId: 'plugin:<id>:<slot>', surfaceKey: 'root'),
 );
 
-// 条状槽位（chat.footer / composer.header / sidebar.*）：不套卡片、不画标题
+// 条状槽位（sidebar.footer / composer.header / composer.footer / sidebar.*）：不套卡片、不画标题
 GenUiThemeScope(
   child: GenUiInteractionHost(
     surface: c,

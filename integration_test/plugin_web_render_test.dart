@@ -120,7 +120,7 @@ void main() {
     final first = Stopwatch()..start();
     late String source;
     await tester.runAsync(() async {
-      final pending = client.render(_pluginId, slot: 'chat.footer');
+      final pending = client.render(_pluginId, slot: 'sidebar.footer');
       var done = false;
       Object? failure;
       unawaited(
@@ -157,7 +157,7 @@ void main() {
     for (var i = 0; i < runs; i++) {
       final watch = Stopwatch()..start();
       await tester.runAsync(
-        () => client.render(_pluginId, slot: 'chat.footer'),
+        () => client.render(_pluginId, slot: 'sidebar.footer'),
       );
       watch.stop();
       times.add(watch.elapsedMilliseconds);

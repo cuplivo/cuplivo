@@ -38,6 +38,7 @@ void main() {
     expect(find.text(l10n.pluginCapFooter), findsOneWidget);
     expect(find.text(l10n.pluginCapStorage), findsOneWidget);
     expect(find.text(l10n.pluginCapLlm), findsOneWidget);
+    expect(find.text(l10n.pluginConsentFooter), findsOneWidget);
     expect(
       find.text(l10n.pluginConsentModels('Write the line')),
       findsOneWidget,
@@ -48,4 +49,24 @@ void main() {
     );
     expect(find.text(l10n.pluginCreatorReplaces('0.1.0')), findsOneWidget);
   });
+
+  testWidgets(
+    'the install card discloses footer data only when footer is granted',
+    (tester) async {
+      final l10n = AppLocalizationsEn();
+      await tester.pumpWidget(
+        wrap(
+          PluginInstallToolBody(
+            arguments: <String, dynamic>{
+              'id': 'notes',
+              'name': 'Notes',
+              'version': '0.1.0',
+              'capabilities': <String>['storage'],
+            },
+          ),
+        ),
+      );
+      expect(find.text(l10n.pluginConsentFooter), findsNothing);
+    },
+  );
 }

@@ -76,13 +76,18 @@ plugin_write {"draftId":"d-4f2a9c1e","path":"main.js",
 
 | | |
 |---|---|
-| 参数 | `draftId`；`slot`: `chat.footer`（v1 只有一个槽能试）；`inputs`: 可选对象 |
+| 参数 | `draftId`；`slot`: `sidebar.footer`（默认）/ `composer.header` / `composer.footer`；`inputs`: 可选对象 |
 | 返回 | **一行文本**（见 §3）：`ok · …`、`error · …` |
 | 副作用 | 无。草稿在一次性运行时里跑，`store` 用临时目录，结束后连运行时带数据一起删 |
 
 超时上限 **10 秒**（见 §6.3）。页面型插件（`ui/index.html`）没有 GenUI 可拍平，
 返回 `ok · page loaded ui/index.html · 12 ms`——页面好不好看只能装完在面板里看，
 这一点在提示里也告诉模型。
+
+`plugin_try` 把你给的 `inputs` 原样传给 `render()`，不会自动补会话键。清单槽位里的
+`scope`（`conversation` 默认 / `global`）决定真实挂载时的行为：`conversation` 在
+有会话时注入 `conversationId`/`conversationTitle` 并在切会话时作为新 surface 重画；
+`global` 永不注入这两个键，切会话不重画、不 loading，状态跨会话保留。
 
 ### 1.4 `plugin_install`（装进 Cuplivo）
 
@@ -140,7 +145,7 @@ ok · <拍平文本> · <耗时> ms
 失败各有前缀，模型一眼就能分开：
 
 ```
-error · the draft did not draw "chat.footer" within 10s
+error · the draft did not draw "sidebar.footer" within 10s
 error · render is not defined
 denied · "theme.apply" is not granted in a dry run
 ```
@@ -154,10 +159,10 @@ denied · "theme.apply" is not granted in a dry run
 一个完整的成功 + 失败例子：
 
 ```
-plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
+plugin_try {"draftId":"d-4f2a9c1e","slot":"sidebar.footer"}
 → ok · Drawn 1 times · 48 ms
 
-plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
+plugin_try {"draftId":"d-4f2a9c1e","slot":"sidebar.footer"}
 → error · render is not defined · 31 ms
 ```
 
@@ -172,7 +177,7 @@ plugin_try {"draftId":"d-4f2a9c1e","slot":"chat.footer"}
 `ContextSource` 加一个 `pluginCreator`，只在开关打开时出现。
 
 内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
-模型读不完也用不上）。**实际英文提示 4 584 字符 / 611 词，按 4 字符/token 估 ≈ 1 150 tokens**，
+模型读不完也用不上）。**实际英文提示 5 253 字符 / 699 词，按 4 字符/token 估 ≈ 1 315 tokens**，
 比把 GenUI 技能整套塞进去小一个量级。`plugin_new(from:)` 那一段是新插件与「重开已装插件」共用
 的入口：草稿、`/plugins/<id>/` 与安装卡三者的关系都在这里说清。正文如下（`plugin_creator`
 标签是注入边界）：
@@ -195,7 +200,14 @@ Never say a change is already live. plugin_install shows every capability you de
 declare only what you use.
 
 What works (no more):
-- Footer: slot "chat.footer"; cuplivo.ui only accepts "open_panel".
+- Slots: "sidebar.footer", "composer.header" (above the input) and
+  "composer.footer" (below it). Optional slot "scope" is "conversation" (default:
+  calls render(slot, {conversationId, conversationTitle}) when open, omits both
+  when not, and redraws on a switch) or "global" (no conversation keys, no
+  redraw/loading on a switch; keeps its state). cuplivo.ui.invalidate(slot) only
+  works for these three session slots (same plugin+slot at most once per 2s);
+  cuplivo.ui.open_panel() opens your page where the host offers an opener and
+  you declared a page (else it is refused with a readable error).
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
   llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,
@@ -205,7 +217,8 @@ What works (no more):
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
-  content.user/content.assistant; without it no text.
+  content.user/content.assistant; without it no text. Handlers are called without awaiting
+  their promise; after any await work, call cuplivo.ui.invalidate(slot).
 - Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
   chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring one does not
   add its kind.
@@ -215,7 +228,7 @@ plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",
  "description":"Today's tokens in one footer line","version":"0.1.0","runtime":"js",
  "entry":"main.js","capabilities":["footer","storage"],
- "contributes":{"slots":[{"slot":"chat.footer","refresh":{"visibleEverySec":60}}]}}
+ "contributes":{"slots":[{"slot":"sidebar.footer","scope":"global","refresh":{"visibleEverySec":60}}]}}
 Rules: id is lowercase words with dashes; description is one line under 80 characters; a page
 needs "ui":"ui/index.html" and exactly one of panel/workspace; llm needs
 "llm":{"roles":[{"id":"short","title":"Short answer"}]} plus the llm capability.
@@ -317,7 +330,7 @@ Rules:
   试跑显式传 10 秒），`renderDraft` 外面还有一层同样的 deadline：到点一定走 `finally`，
   `unmountView` 掉那个一次性 WebView——JS 死循环没有别的打断办法，销毁引擎是唯一可靠的 kill。
 - 宿主调用本身还有 8 秒的桥超时（`withTimeout`），所以"一直 await"也会在 10 秒内收口。
-- 超时返回一行 `error · the draft did not draw "chat.footer" within 10s · N ms`，不重试、不排队；
+- 超时返回一行 `error · the draft did not draw "sidebar.footer" within 10s · N ms`，不重试、不排队；
   只清掉一次性运行时和临时 store，草稿保留（模型/用户可以接着改）。
 - 试跑**不进运行时池**：它不占常驻的 6/3 个位置，也不把草稿 id 塞进池；一次一个一次性页面，
   结束（含超时）即销毁。已装插件的池规则不受影响。
@@ -351,6 +364,6 @@ Rules:
 | "给我做个页脚显示今天的 token 用量" | 模型新建 → 写 → 试跑出一行 → 安装卡列出 `storage`/`footer` → 同意后页脚出现 |
 | 清单少了能力 | `plugin_write` / `plugin_try` 原样返回验证器那句，模型只改那一行 |
 | 插件想联网 | 试跑返回 `denied · "http" is not granted in a dry run`；安装卡上 `http.allow` 的域名可见 |
-| 模型写死循环 | 10 秒后 `error · the draft did not draw "chat.footer" within 10s`，运行时被杀，草稿还在 |
+| 模型写死循环 | 10 秒后 `error · the draft did not draw "sidebar.footer" within 10s`，运行时被杀，草稿还在 |
 | 用户点 × | 没装、草稿还在，可以改完再装 |
 | 关掉开关 | 四个工具与提示都不在上下文里；历史里的旧调用被拒；草稿还在 |

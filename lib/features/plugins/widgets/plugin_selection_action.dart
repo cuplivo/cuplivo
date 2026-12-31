@@ -69,12 +69,17 @@ Future<void> showPluginSelectionAction(
 }) async {
   final provider = context.read<PluginProvider>();
   // "Open the word book" from inside the result: the page push needs this
-  // context, and the provider only knows the plugin id.
-  provider.openPanel = (id) {
+  // context, and the provider only knows the plugin id. The opener lives only
+  // for this selection-action surface; leaving it behind would let a footer use
+  // a stale route opener after the sheet/dialog is gone.
+  bool openPanel(String id) {
+    // Only this action's own plugin may consume the opener; a footer or another
+    // plugin calling open_panel while the sheet is up must not navigate here.
+    if (id != pluginId) return false;
     // The plugin's page is a normal route now (round U-WebView-Host A); its
     // body hosts the document the runtime already holds, so this is not a
     // second document either.
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     unawaited(
       openPluginPageRoute(
         context,
@@ -82,37 +87,48 @@ Future<void> showPluginSelectionAction(
         title: provider.nameOf(id) ?? '',
       ),
     );
-  };
-  final host = await provider.renderer();
-  if (!context.mounted) return;
+    return true;
+  }
 
-  final surface = SizedBox(
-    width: double.infinity,
-    child: PluginSlotView(
-      host: host,
-      pluginId: pluginId,
-      slot: PluginSlotNames.selectionActions,
-      inputs: pluginSelectionActionInputs(text: text, actionId: actionId),
-    ),
-  );
+  try {
+    final host = await provider.renderer();
+    if (!context.mounted) return;
 
-  if (PlatformUtils.isDesktopTarget) {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(padding: const EdgeInsets.all(16), child: surface),
-        ),
+    final surface = SizedBox(
+      width: double.infinity,
+      child: PluginSlotView(
+        host: host,
+        pluginId: pluginId,
+        slot: PluginSlotNames.selectionActions,
+        inputs: pluginSelectionActionInputs(text: text, actionId: actionId),
       ),
     );
-    return;
+
+    provider.openPanel = openPanel;
+    if (PlatformUtils.isDesktopTarget) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(padding: const EdgeInsets.all(16), child: surface),
+          ),
+        ),
+      );
+      return;
+    }
+    final provider0 = context.read<PluginProvider>();
+    await showCustomBottomSheet<void>(
+      context: context,
+      title: provider0.nameOf(pluginId) ?? '',
+      builder: (sheetContext, scrollController) =>
+          SingleChildScrollView(controller: scrollController, child: surface),
+    );
+  } finally {
+    // Only clear the opener this call installed; a concurrently opened surface
+    // owns its own.
+    if (identical(provider.openPanel, openPanel)) {
+      provider.openPanel = null;
+    }
   }
-  final provider0 = context.read<PluginProvider>();
-  await showCustomBottomSheet<void>(
-    context: context,
-    title: provider0.nameOf(pluginId) ?? '',
-    builder: (sheetContext, scrollController) =>
-        SingleChildScrollView(controller: scrollController, child: surface),
-  );
 }

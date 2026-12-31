@@ -5154,7 +5154,10 @@ class ChatService extends ChangeNotifier {
     if (_pluginUsageEmitted.length > 512) _pluginUsageEmitted.clear();
     PluginEvents.instance.emitMessage(
       message,
-      conversation: _conversationsCache[message.conversationId],
+      // getConversation also resolves drafts and temporary conversations;
+      // looking only in the persisted cache made their event carry an empty
+      // conversation id.
+      conversation: getConversation(message.conversationId),
       userText: _pluginUserTextFor(message),
     );
   }

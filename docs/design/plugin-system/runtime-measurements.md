@@ -276,7 +276,7 @@ n4 = Metric(label="余额", unit="CNY", value=42.8)
 n2 = Row(children=[n3,n4])
 n_showCache = Switch(bind=$showCache, label="显示缓存")
 n5 = Callout(text="未知组件：Progress", tone="error")
-n_apply = Button(action=Ask(text="apply", context={"slot":"chat.footer"}), label="应用")
+n_apply = Button(action=Ask(text="apply", context={"slot":"sidebar.footer"}), label="应用")
 root = Column(children=[n1,n2,n_showCache,n5,n_apply])
 ```
 

@@ -211,7 +211,7 @@ void main() {
     // must not put a platform name on screen.
     view.onEvaluate = (_) => throw MissingPluginException('no view');
     await expectLater(
-      runtime.render(slot: 'chat.footer', inputs: const <String, Object?>{}),
+      runtime.render(slot: 'sidebar.footer', inputs: const <String, Object?>{}),
       throwsA(
         isA<PluginHostException>().having(
           (error) => error.toString(),
@@ -244,7 +244,7 @@ void main() {
     };
 
     final source = await runtime.render(
-      slot: 'chat.footer',
+      slot: 'sidebar.footer',
       inputs: const <String, Object?>{},
     );
     expect(source, contains('today 125 tok'));
@@ -264,7 +264,7 @@ void main() {
           gate: gate,
           view: view,
           timeout: const Duration(milliseconds: 120),
-        ).render(slot: 'chat.footer', inputs: const <String, Object?>{}),
+        ).render(slot: 'sidebar.footer', inputs: const <String, Object?>{}),
         throwsA(isA<PluginHostException>()),
         reason: 'silence is a failure the owner answers by restarting the view',
       );

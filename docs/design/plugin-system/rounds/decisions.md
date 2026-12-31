@@ -915,11 +915,15 @@ runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树�
 
 **事件时序**：生成事件先写账本，再送进每个 live 页面；该插件所有 live 页面的批次
 `evaluate` 真正结束后才 bump `generatedRevision` 并通知槽位；没有 live runtime 不
-新建页面、不补发、不 bump。`cpl-token-ratio` 的 summary 在事件送达前已包含本轮，
-所以其 footer 现在在事件处理器运行后重画，不再重复计数（见 `rounds/i1187-conversation-slots.md`）。
+新建页面、不补发、不 bump。**这只保证事件 handler 的同步部分执行**：`emitBatch`
+不 await handler 返回的 Promise，async handler 在 `await` 之后更新状态时，必须在完成
+后调用 `cuplivo.ui.invalidate(slot)` 请求重画。`cpl-token-ratio` 的 handler 是同步的，
+其 summary 在事件送达前已包含本轮，所以 footer 重画后不再重复计数（见
+`rounds/i1187-conversation-slots.md`）。
 某插件账本 append 失败时该插件不收到这条事件（日志记录），避免事件与账本 summary 分裂。
 每个插件的交付独立 bump/通知（不等待其它插件）；render 路径的 ready/evaluate 有界
-超时，卡死页面不会把整个 generatedRevision 冻结。
+超时，卡死页面不会把整个 generatedRevision 冻结；首次加载的 `catalog.read` /
+`mountView` / `documentFor` / `runtime.load` 也在同一个 `timeout` 内有界失败并清理 view。
 
 **作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
 必须在 `manifest.contributes.slots`，否则拒绝；同插件同槽位 ≥2 s 节流，窗口内返回

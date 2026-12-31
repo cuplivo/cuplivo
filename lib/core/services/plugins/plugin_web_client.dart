@@ -436,9 +436,13 @@ class PluginWebClient implements PluginRenderer {
   /// finished its `evaluate` (or failed trying), and resolves false when there
   /// was no page to deliver to; the caller must not invent a runtime just for
   /// an event. Each instance has its own queue: a side-panel page and a footer
-  /// page both subscribed to `generated` must both hear it. A caller that
-  /// re-renders a slot waits for this, so the new render sees what the page's
-  /// event handler just did.
+  /// page both subscribed to `generated` must both hear it.
+  ///
+  /// This waits for `evaluate` only, **not** for promises returned by event
+  /// handlers: `__cuplivo.emitBatch` calls each handler synchronously and does
+  /// not await it, so only the handler's synchronous part has run when this
+  /// future completes. An async handler that changes state after an `await`
+  /// must call `cuplivo.ui.invalidate(slot)` when its work is done.
   Future<bool> deliverGenerated(
     String pluginId,
     PluginUsageEvent event, {
@@ -526,9 +530,12 @@ class PluginWebClient implements PluginRenderer {
         stopped = true;
       }
     }
-    // "Settled" is the evaluate finishing, not the event arriving at the host:
-    // the page's handlers have run by now (or the attempt failed), so a slot
-    // redrawn from the caller's await really sees the new state.
+    // "Settled" is the evaluate finishing, not the event arriving at the host
+    // and not a promise an event handler returned: emitBatch invokes handlers
+    // synchronously without awaiting them, so only their synchronous part has
+    // run. An async handler must call cuplivo.ui.invalidate(slot) after its
+    // await work to trigger a redraw; a slot redrawn from here must not assume
+    // that later state is already in place.
     for (final item in batch) {
       item.settle();
     }
@@ -597,15 +604,31 @@ class PluginWebClient implements PluginRenderer {
   final _eventFailures = <PluginRuntimeKey, int>{};
   final _rendering = <PluginRuntimeKey, int>{};
 
+  Future<T> _boundedCreate<T>(Future<T> future, String message) =>
+      future.timeout(
+        timeout,
+        onTimeout: () =>
+            throw PluginHostException(PluginHostErrorCode.failed, message),
+      );
+
   Future<Object> _create(PluginRuntimeKey key) async {
     final pluginId = key.pluginId;
-    final entry = await catalog.read(pluginId);
+    final entry = await _boundedCreate(
+      catalog.read(pluginId),
+      'plugin $pluginId did not read its manifest within '
+      '${timeout.inSeconds}s',
+    );
     final manifest = entry?.manifest;
     if (manifest == null) {
       throw StateError('plugin $pluginId is not installed');
     }
-    final view = await mountView(key);
+    PluginWebView? mounted;
     try {
+      final view = await _boundedCreate(
+        mountView(key),
+        'plugin $pluginId did not mount its page within ${timeout.inSeconds}s',
+      );
+      mounted = view;
       final runtime = PluginWebRuntime(
         pluginId: pluginId,
         manifest: manifest,
@@ -629,18 +652,23 @@ class PluginWebClient implements PluginRenderer {
         view: view,
         timeout: timeout,
       );
-      final html = await documentFor(
-        pluginId,
-        manifest: manifest,
-        themeTokens: themeTokens?.call(),
-        readFile: (relative) async {
-          final file = File(p.join(catalog.dirOf(pluginId), relative));
-          return await file.exists() ? file.readAsString() : null;
-        },
+      final html = await _boundedCreate(
+        documentFor(
+          pluginId,
+          manifest: manifest,
+          themeTokens: themeTokens?.call(),
+          readFile: (relative) async {
+            final file = File(p.join(catalog.dirOf(pluginId), relative));
+            return await file.exists() ? file.readAsString() : null;
+          },
+        ),
+        'plugin $pluginId did not build its document within '
+        '${timeout.inSeconds}s',
       );
-      await runtime.load(
-        html: html,
-        baseUrl: 'file://${catalog.dirOf(pluginId)}/',
+      await _boundedCreate(
+        runtime.load(html: html, baseUrl: 'file://${catalog.dirOf(pluginId)}/'),
+        'plugin $pluginId did not finish loading within '
+        '${timeout.inSeconds}s',
       );
       _runtimes[key] = runtime;
       return runtime;
@@ -648,7 +676,7 @@ class PluginWebClient implements PluginRenderer {
       // A page that never became a runtime must not leave its engine in the
       // registry: nothing owns it, and the pool has no entry that could ever
       // release it.
-      await view.dispose();
+      await mounted?.dispose();
       rethrow;
     }
   }

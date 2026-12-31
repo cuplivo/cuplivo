@@ -148,6 +148,29 @@ final class _NotReadyView implements PluginWebView {
   Future<void> dispose() async {}
 }
 
+/// A page whose document load never finishes.
+final class _NeverLoadingView implements PluginWebView {
+  bool disposed = false;
+
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {}
+
+  @override
+  Future<void> loadDocument({required String html, required String baseUrl}) =>
+      Completer<void>().future;
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Future<void> evaluate(String script) async {}
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+  }
+}
+
 /// The standard fake page answer: post the GenUI source back over the handler.
 void answerWith(FakeWebView view, String source) {
   view.onEvaluate = (script) {
@@ -830,6 +853,184 @@ void main() {
       client.render('cpl-notready').timeout(const Duration(seconds: 2)),
       throwsA(isA<PluginHostException>()),
     );
+  });
+
+  test(
+    'a page that never finishes loading fails within the timeout and does not block another plugin',
+    () async {
+      final root = await Directory.systemTemp.createTemp('never_loading_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      Future<void> writePlugin(String id) async {
+        final dir = Directory(p.join(catalogRoot.path, id));
+        await dir.create(recursive: true);
+        await File(p.join(dir.path, 'plugin.json')).writeAsString(
+          jsonEncode(<String, Object?>{
+            'schema': 1,
+            'id': id,
+            'name': id,
+            'description': 'test',
+            'version': '1.0.0',
+            'api': 1,
+            'runtime': 'js',
+            'entry': 'main.js',
+            'capabilities': <String>[],
+          }),
+        );
+        await File(p.join(dir.path, 'main.js')).writeAsString(
+          'function render() { return "root = Text(text=\\"ok\\")"; }',
+        );
+      }
+
+      await writePlugin('cpl-hang');
+      await writePlugin('cpl-ok');
+      final hangView = _NeverLoadingView();
+      final okView = FakeWebView();
+      answerWith(okView, 'root = Text(text="ok")');
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (key) async =>
+            key.pluginId == 'cpl-hang' ? hangView : okView,
+        timeout: const Duration(milliseconds: 100),
+      );
+      addTearDown(client.dispose);
+
+      // A loadDocument that never completes must fail this slot within the
+      // timeout (not leave _pool.acquire pending forever) and clean its view.
+      await expectLater(
+        client.render('cpl-hang').timeout(const Duration(seconds: 2)),
+        throwsA(isA<PluginHostException>()),
+      );
+      expect(hangView.disposed, isTrue);
+      expect(client.runtimeFor('cpl-hang'), isNull);
+
+      // A healthy plugin is unaffected by the failed creation.
+      expect(await client.render('cpl-ok'), contains('ok'));
+      expect(client.runtimeFor('cpl-ok'), isNotNull);
+    },
+  );
+
+  test('an async event handler must invalidate after its await work', () async {
+    final root = await Directory.systemTemp.createTemp('async_handler_test');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final catalogRoot = Directory(p.join(root.path, 'plugins'));
+    final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-async'));
+    await pluginDir.create(recursive: true);
+    await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'schema': 1,
+        'id': 'cpl-async',
+        'name': 'Async',
+        'description': 'test',
+        'version': '1.0.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': ['events', 'usage', 'footer', 'storage'],
+        'contributes': {
+          'slots': [
+            {'slot': 'sidebar.footer'},
+          ],
+        },
+      }),
+    );
+    await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+      'function render() { return "root = Text(text=\\"x\\")"; }',
+    );
+
+    final view = FakeWebView();
+    var state = 'old';
+    var asyncHandlerDone = false;
+    var stateWhenInvalidated = '';
+    final invalidated = <(String, String)>[];
+    view.onEvaluate = (script) {
+      if (script.contains('__cuplivo.emitBatch')) {
+        // Mirrors an `async function (event) { await cuplivo.store(...);
+        // await cuplivo.ui.invalidate(slot); }` handler: the shim calls it
+        // without awaiting its promise, so evaluate returns before this runs.
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 30)).then((
+            _,
+          ) async {
+            state = 'new';
+            asyncHandlerDone = true;
+            stateWhenInvalidated = state;
+            await view.callFromPage(<String, Object?>{
+              'kind': 'call',
+              'op': 'ui',
+              'payload': <String, Object?>{
+                'action': 'invalidate',
+                'slot': 'sidebar.footer',
+              },
+            });
+          }),
+        );
+        return;
+      }
+      final match = RegExp(r'__cuplivo\.render\((\d+)').firstMatch(script);
+      if (match == null) return;
+      unawaited(
+        view.callFromPage(<String, Object?>{
+          'kind': 'rendered',
+          'id': int.parse(match.group(1)!),
+          'message': <String, Object?>{
+            'ok': true,
+            'source': 'root = Text(text="$state")',
+          },
+        }),
+      );
+    };
+    final client = PluginWebClient(
+      catalog: PluginCatalog(directory: catalogRoot),
+      storeRoot: (_) => p.join(root.path, 'store'),
+      mountView: (_) async => view,
+      invalidateSlot: (pluginId, slot) => invalidated.add((pluginId, slot)),
+    );
+    addTearDown(client.dispose);
+    expect(await client.render('cpl-async'), contains('old'));
+
+    final event = PluginUsageEvent(
+      at: DateTime(2026, 12, 13),
+      providerId: 'deepseek',
+      providerName: 'DeepSeek',
+      modelId: 'deepseek-v3',
+      modelName: 'DeepSeek V3',
+      assistantId: null,
+      assistantName: null,
+      conversationId: 'c1',
+      conversationTitle: 't',
+      inputTokens: 1,
+      outputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      totalTokens: 2,
+    );
+    expect(
+      await client.deliverGenerated('cpl-async', event, withContent: false),
+      isTrue,
+    );
+    // The host waited for evaluate, not for the async handler's promise.
+    expect(asyncHandlerDone, isFalse);
+    expect(state, 'old');
+    expect(invalidated, isEmpty);
+
+    final stopwatch = Stopwatch()..start();
+    while (!asyncHandlerDone &&
+        stopwatch.elapsed < const Duration(seconds: 2)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(asyncHandlerDone, isTrue);
+    expect(stateWhenInvalidated, 'new');
+    expect(invalidated, [('cpl-async', 'sidebar.footer')]);
+
+    // The redraw triggered by the handler's invalidate now reads the state
+    // it wrote after the await.
+    expect(await client.render('cpl-async'), contains('new'));
   });
 
   group('a creator draft', () {

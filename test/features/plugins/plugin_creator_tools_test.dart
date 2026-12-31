@@ -153,13 +153,14 @@ void main() {
     expect(defaultPluginCreatorPrompt, contains('conversationId'));
     expect(defaultPluginCreatorPrompt, contains('scope'));
     expect(defaultPluginCreatorPrompt, contains('global'));
+    expect(defaultPluginCreatorPrompt, contains('without awaiting'));
     expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.invalidate'));
     expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.open_panel'));
     expect(defaultPluginCreatorPrompt, isNot(contains('chat.footer')));
   });
 
   test('the prompt stays within a footer-sized budget', () {
-    // 5 106 chars today: the lifecycle bullet (how a plugin ages, and what to
+    // 5 216 chars today: the lifecycle bullet (how a plugin ages, and what to
     // repair after an update) is part of the prompt, not a second block. The
     // ceiling is a guard against quietly growing this into the GenUI skill
     // (~31 000 chars, six times this), not a target to approach.

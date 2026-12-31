@@ -33,12 +33,18 @@ for every live page, and bumps `generatedRevision` / notifies slots only after
 all those pages' batch `evaluate` calls settle (success or failure). No live
 runtime means no new runtime, no replay and no bump. This fixes the duplicate
 count in `cpl-token-ratio`: its ledger summary already includes the round before
-the event is delivered, so the footer now renders after the event handler ran.
+the event is delivered, so the footer now renders after its synchronous event
+handler ran.
+`evaluate` only guarantees the synchronous part of an event handler:
+`__cuplivo.emitBatch` calls handlers without awaiting their returned promises, so
+an async handler that updates state after an `await` must call
+`cuplivo.ui.invalidate(slot)` when its work is done.
 If a plugin's ledger append fails, that plugin is not offered the event (the
 failure is logged), so a delivered event always means its summary holds the round.
 Each plugin's delivery notifies on its own (no global wait across plugins), and the
-render path bounds `ready`/`evaluate`, so one stalled page cannot freeze every
-plugin's revision.
+render path bounds `ready`/`evaluate`; first-load creation also bounds
+`catalog.read`/`mountView`/`documentFor`/`runtime.load` within the same timeout,
+so one stalled page cannot freeze every plugin's revision.
 
 **Author API.** `cuplivo.ui.invalidate(slot)` uses the existing `ui` channel
 and the `footer` capability. The slot must be in `manifest.contributes.slots`

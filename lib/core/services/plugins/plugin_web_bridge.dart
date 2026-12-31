@@ -225,7 +225,9 @@ const String pluginWebShim = r'''
     // Dart -> JS: one batch of host events. The payload is a JSON string so
     // plugin data never becomes a JS expression. A batch has its own envelope
     // (`events`, `dropped`) because a dropped oldest event is a fact the page
-    // can show without inventing one.
+    // can show without inventing one. Handlers are invoked synchronously and
+    // their returned promises are NOT awaited: an async handler must call
+    // cuplivo.ui.invalidate(slot) after its async work to request a redraw.
     emitBatch: function (json) {
       var batch;
       try {

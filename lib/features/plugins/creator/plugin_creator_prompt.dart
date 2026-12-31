@@ -13,7 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 /// serve is listed under "Never use", because a model that is told it works
 /// writes it, the user installs it, and nothing happens.
 ///
-/// Budget, measured on the text below: 5 106 characters / 679 words ≈ 1 280
+/// Budget, measured on the text below: 5 216 characters / 692 words ≈ 1 300
 /// tokens. That is an order of magnitude below the GenUI skill, and deliberate:
 /// the protocol header, the expression grammar and the full component table are
 /// not needed to write one footer line, and pasting them would tax every
@@ -54,7 +54,8 @@ What works (no more):
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
-  content.user/content.assistant; without it no text.
+  content.user/content.assistant; without it no text. Handlers are called without awaiting
+  their promise; after any await work, call cuplivo.ui.invalidate(slot).
 - Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
   chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring one does not
   add its kind.

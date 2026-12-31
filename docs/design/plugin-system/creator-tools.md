@@ -177,7 +177,7 @@ plugin_try {"draftId":"d-4f2a9c1e","slot":"sidebar.footer"}
 `ContextSource` 加一个 `pluginCreator`，只在开关打开时出现。
 
 内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
-模型读不完也用不上）。**实际英文提示 5 106 字符 / 679 词，按 4 字符/token 估 ≈ 1 280 tokens**，
+模型读不完也用不上）。**实际英文提示 5 216 字符 / 692 词，按 4 字符/token 估 ≈ 1 300 tokens**，
 比把 GenUI 技能整套塞进去小一个量级。`plugin_new(from:)` 那一段是新插件与「重开已装插件」共用
 的入口：草稿、`/plugins/<id>/` 与安装卡三者的关系都在这里说清。正文如下（`plugin_creator`
 标签是注入边界）：
@@ -217,7 +217,8 @@ What works (no more):
 - Events: cuplivo.events.subscribe("generated") (JS cuplivo.on) delivers one per finished
   assistant message; declare "events" and "usage". Payload: usage input/output/cacheRead/
   cacheWrite/total, provider/model/assistant/conversation names. With "chat.read" also
-  content.user/content.assistant; without it no text.
+  content.user/content.assistant; without it no text. Handlers are called without awaiting
+  their promise; after any await work, call cuplivo.ui.invalidate(slot).
 - Never use: http, ui.footer, providers.list, providers.balance, usage.summary, chat.count,
   chat.send, chat.rewrite, notify.show, secret.has, secret.set. Declaring one does not
   add its kind.

@@ -545,8 +545,10 @@ class PluginDrafts {
 
   static const String _footerEntry = r'''
 // One line at the bottom of the sidebar. Replace the text with what the plugin
-// shows. The slot's inputs carry conversationId/conversationTitle when a
-// conversation is open.
+// shows. The manifest declares this slot with "scope": "global": render() gets
+// no conversationId/conversationTitle and this surface survives conversation
+// switches. Switch the manifest slot to "conversation" if you need the current
+// conversation's id and title.
 async function render(slot, inputs) {
   var now = await cuplivo.clock();
   return [

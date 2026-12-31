@@ -87,12 +87,26 @@
 - **独立交付与有界等待**：每个插件的交付各自完成后单独 bump/通知，不等待其它
   插件；render 路径的 `ready` 与 `evaluate` 都有超时（runtime 的 `timeout`，真实
   引擎单次 `evaluate` 5 s），超时后该 key 的渲染计数一定回落并继续 flush 事件
-  队列。一个卡死页面不能冻结其它插件或其它会话的刷新。
+  队列；首次加载的 `catalog.read`/`mountView`/`documentFor`/`runtime.load`
+  也有同一个 `timeout`（页面首次加载失败会清理 view 并报可读错误）。一个卡死页面
+  不能冻结其它插件或其它会话的刷新。
 - **账本写入失败**：某个插件这一轮的账本 append 失败时，该插件不收到这条事件（宿主
   记录日志），因此不会出现「有事件、账本 summary 却没有这一轮」的分裂；其他插件照常。
   收到事件即代表该插件的账本 summary 已包含这一轮。
-- 页面的 `cuplivo.on('generated', fn)` 处理器在批次 `evaluate` 里同步/异步地运行；
-  宿主可能紧接着触发该槽位的下一次 render。需要精确状态的插件以账本/`storage` 为准。
+- 页面的 `cuplivo.on('generated', fn)` 处理器在批次 `evaluate` 里被**同步调用**，
+  宿主**不等待**它返回的 Promise：`evaluate` 结束时只保证处理器的同步部分已执行。
+  如果处理器在 `await` 之后才更新状态（例如 `await cuplivo.store('set', …)`），
+  完成异步工作后必须自己调用 `cuplivo.ui.invalidate(slot)` 来请求重画：
+
+  ```js
+  cuplivo.on('generated', async function (event) {
+    await cuplivo.store('set', 'last-event', event);
+    await cuplivo.ui.invalidate('sidebar.footer'); // 异步更新完成后再请求重画
+  });
+  ```
+
+  `generatedRevision` 的 bump 同样只等待 `evaluate`，不等待 async handler 的
+  Promise；需要精确状态的插件以账本/`storage` 为准。
 
 ## 4. 作者主动刷新
 

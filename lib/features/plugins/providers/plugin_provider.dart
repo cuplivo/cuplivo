@@ -587,7 +587,9 @@ class PluginProvider extends ChangeNotifier {
                 (delivered) {
                   if (!delivered || _disposed) return;
                   // Each plugin's delivery is its own signal: one live page
-                  // stalling must not hold back another plugin's redraw.
+                  // stalling must not hold back another plugin's redraw. This
+                  // follows evaluate completion, not async event-handler
+                  // promises (those use cuplivo.ui.invalidate when done).
                   _generatedRevision++;
                   notifyListeners();
                 },

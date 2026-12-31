@@ -108,6 +108,10 @@ void main() {
       expect(manifest.has('storage'), isTrue);
       expect(manifest.slots.single.slot, 'sidebar.footer');
       expect(manifest.slots.single.scope, PluginSlotScope.global);
+      final entry = await drafts.readFile(draft, 'main.js');
+      expect(entry, contains('"scope": "global"'));
+      expect(entry, contains('no conversationId/conversationTitle'));
+      expect(entry, isNot(contains('inputs carry conversationId')));
     },
   );
 

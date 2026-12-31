@@ -62,7 +62,9 @@ await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲�
 
 实现口径（#1187）：`invalidate` 只 bump 该插件+槽位的 revision，对应 `PluginSlotView` 在下一帧
 重问一次 `render()`；不重载文档、不重建 WebView。`generated` 事件则要等批次 `evaluate`
-真正结束（成功或失败）后才 bump 全局 revision 并通知槽位。
+真正结束（成功或失败）后才 bump 全局 revision 并通知槽位。render 的 `ready`/`evaluate`
+有界超时，超时释放该页面的渲染计数并继续 flush 队列；每个插件的事件交付独立通知，
+一个卡死页面不会阻塞其它插件。
 
 这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合并、按可见性裁剪**。
 

@@ -917,12 +917,15 @@ runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树�
 新建页面、不补发、不 bump。`cpl-token-ratio` 的 summary 在事件送达前已包含本轮，
 所以其 footer 现在在事件处理器运行后重画，不再重复计数（见 `rounds/i1187-conversation-slots.md`）。
 某插件账本 append 失败时该插件不收到这条事件（日志记录），避免事件与账本 summary 分裂。
+每个插件的交付独立 bump/通知（不等待其它插件）；render 路径的 ready/evaluate 有界
+超时，卡死页面不会把整个 generatedRevision 冻结。
 
 **作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
 必须在 `manifest.contributes.slots`，否则拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
 `ok:true,result:false`；只标脏，下一帧只重渲染该插件在该槽位的 surface，不重载文档、
 不重建 WebView。同通道暴露 `cuplivo.ui.open_panel()`：只有当前表面有真实 opener 才成功，
-否则返回可读 `ok:false` 错误，不假成功；shim 版本 5。
+否则返回可读 `ok:false` 错误，不假成功；选中文字动作的 opener 在弹层结束时清除；
+shim 版本 5。
 
 **作者工具与文档**：`plugin_try` 的 enum/白名单/默认槽位、footer 草稿模板、creator
 prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`，更新

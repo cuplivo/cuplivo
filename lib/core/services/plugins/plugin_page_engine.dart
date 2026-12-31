@@ -330,7 +330,17 @@ class PluginPageEngine implements PluginWebView {
         'the plugin page is gone',
       );
     }
-    await controller.evaluateJavascript(source: script);
+    try {
+      await controller
+          .evaluateJavascript(source: script)
+          .timeout(pluginEvaluateTimeout);
+    } on TimeoutException {
+      throw PluginHostException(
+        PluginHostErrorCode.failed,
+        'the plugin page did not answer within '
+        '${pluginEvaluateTimeout.inSeconds}s',
+      );
+    }
   }
 
   @override

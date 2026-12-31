@@ -64,6 +64,10 @@
 - **生成事件时序**：宿主先写插件账本，再把事件批次送进 live 页面；等该插件所有
   live 页面的 `evaluate` 都结束（成功、失败都算 settled）后才 bump
   `generatedRevision` 并通知槽位。没有 live runtime 时不新建页面、不补发、不 bump。
+- **独立交付与有界等待**：每个插件的交付各自完成后单独 bump/通知，不等待其它
+  插件；render 路径的 `ready` 与 `evaluate` 都有超时（runtime 的 `timeout`，真实
+  引擎单次 `evaluate` 5 s），超时后该 key 的渲染计数一定回落并继续 flush 事件
+  队列。一个卡死页面不能冻结其它插件或其它会话的刷新。
 - **账本写入失败**：某个插件这一轮的账本 append 失败时，该插件不收到这条事件（宿主
   记录日志），因此不会出现「有事件、账本 summary 却没有这一轮」的分裂；其他插件照常。
   收到事件即代表该插件的账本 summary 已包含这一轮。
@@ -88,6 +92,8 @@ await cuplivo.ui.invalidate('sidebar.footer');
 - 同通道还暴露 `cuplivo.ui.open_panel()`（无参数）。只有宿主在当前表面提供了真正的
   页面 opener（例如选中文字动作设置的 opener）才 resolve `true`；没有 opener 或 opener
   拒绝时返回可读的 `ok:false` 错误（`no panel opener …`），不会假成功。
+- 选中文字动作的 opener 只在该动作的弹层/对话框显示期间存在：弹层关闭（含异常
+  退出）时清除；footer/面板页在它结束后拿不到这个陈旧 opener。
 - shim 版本：5。
 
 ## 5. 安装授权口径

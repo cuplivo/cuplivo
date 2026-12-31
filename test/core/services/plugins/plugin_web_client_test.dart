@@ -82,6 +82,72 @@ final class FakeWebView implements PluginWebView {
   }
 }
 
+/// A page whose render-evaluate call can be made to never return, like a
+/// stalled WKWebView platform call. Event batches still evaluate.
+final class _StallingView implements PluginWebView {
+  Future<Object?> Function(Object? message)? _handler;
+  bool stallRender = false;
+  final scripts = <String>[];
+
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {
+    _handler = handler;
+  }
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {}
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Future<void> evaluate(String script) async {
+    scripts.add(script);
+    final match = RegExp(r'__cuplivo\.render\((\d+)').firstMatch(script);
+    if (match == null) return;
+    if (stallRender) {
+      await Completer<void>().future;
+    }
+    unawaited(
+      _handler!(<String, Object?>{
+        'kind': 'rendered',
+        'id': int.parse(match.group(1)!),
+        'message': <String, Object?>{
+          'ok': true,
+          'source': 'root = Text(text="ok")',
+        },
+      }),
+    );
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// A page whose document never becomes ready.
+final class _NotReadyView implements PluginWebView {
+  @override
+  void handleCalls(Future<Object?> Function(Object? message) handler) {}
+
+  @override
+  Future<void> loadDocument({
+    required String html,
+    required String baseUrl,
+  }) async {}
+
+  @override
+  Future<void> get ready => Completer<void>().future;
+
+  @override
+  Future<void> evaluate(String script) async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
 /// The standard fake page answer: post the GenUI source back over the handler.
 void answerWith(FakeWebView view, String source) {
   view.onEvaluate = (script) {
@@ -652,6 +718,119 @@ void main() {
       expect(emitted, lessThan(rendered));
     },
   );
+
+  test(
+    'a stalled render evaluate times out and releases the event queue',
+    () async {
+      final root = await Directory.systemTemp.createTemp('stalled_render_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-stall'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-stall',
+          'name': 'Stall',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['events', 'usage'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+
+      final view = _StallingView();
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+        timeout: const Duration(milliseconds: 100),
+      );
+      addTearDown(client.dispose);
+      await client.render('cpl-stall');
+      view.stallRender = true;
+      final stalled = client.render('cpl-stall');
+      final stalledError = expectLater(
+        stalled,
+        throwsA(isA<PluginHostException>()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final event = PluginUsageEvent(
+        at: DateTime(2026, 12, 13),
+        providerId: 'deepseek',
+        providerName: 'DeepSeek',
+        modelId: 'deepseek-v3',
+        modelName: 'DeepSeek V3',
+        assistantId: null,
+        assistantName: null,
+        conversationId: 'c1',
+        conversationTitle: 't',
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        totalTokens: 2,
+      );
+      // The render evaluate is stuck; without a bound on it the render never
+      // ends, `_rendering` stays above zero and this future never settles.
+      expect(
+        await client
+            .deliverGenerated('cpl-stall', event, withContent: false)
+            .timeout(const Duration(seconds: 3)),
+        isTrue,
+      );
+      expect(
+        view.scripts.where((script) => script.contains('__cuplivo.emitBatch')),
+        isNotEmpty,
+      );
+      await stalledError;
+    },
+  );
+
+  test('a page that never becomes ready times out the render', () async {
+    final root = await Directory.systemTemp.createTemp('not_ready_test');
+    addTearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+    final catalogRoot = Directory(p.join(root.path, 'plugins'));
+    final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-notready'));
+    await pluginDir.create(recursive: true);
+    await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+      jsonEncode(<String, Object?>{
+        'schema': 1,
+        'id': 'cpl-notready',
+        'name': 'Not ready',
+        'description': 'test',
+        'version': '1.0.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': <String>[],
+      }),
+    );
+    await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+      'function render() { return "root = Text(text=\\"ok\\")"; }',
+    );
+    final client = PluginWebClient(
+      catalog: PluginCatalog(directory: catalogRoot),
+      storeRoot: (_) => p.join(root.path, 'store'),
+      mountView: (_) async => _NotReadyView(),
+      timeout: const Duration(milliseconds: 100),
+    );
+    addTearDown(client.dispose);
+    await expectLater(
+      client.render('cpl-notready').timeout(const Duration(seconds: 2)),
+      throwsA(isA<PluginHostException>()),
+    );
+  });
 
   group('a creator draft', () {
     late Directory root;

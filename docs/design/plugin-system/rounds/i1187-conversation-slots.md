@@ -36,6 +36,9 @@ count in `cpl-token-ratio`: its ledger summary already includes the round before
 the event is delivered, so the footer now renders after the event handler ran.
 If a plugin's ledger append fails, that plugin is not offered the event (the
 failure is logged), so a delivered event always means its summary holds the round.
+Each plugin's delivery notifies on its own (no global wait across plugins), and the
+render path bounds `ready`/`evaluate`, so one stalled page cannot freeze every
+plugin's revision.
 
 **Author API.** `cuplivo.ui.invalidate(slot)` uses the existing `ui` channel
 and the `footer` capability. The slot must be in `manifest.contributes.slots`
@@ -45,7 +48,8 @@ the host redraws that plugin's contribution on the next frame — no document
 reload, no WebView rebuild, no cross-conversation carry. `cuplivo.ui.open_panel()`
 is exposed beside it and only succeeds where the surface has a real opener;
 otherwise it answers a readable `ok:false` error instead of a fake success. The
-shim version is 5.
+selection-action opener is cleared when its dialog/sheet ends, so a footer cannot
+reuse a stale opener. The shim version is 5.
 
 **Capability.** Contributing to any of the three slots requires `footer`
 (which already requires `storage`). The consent card, the `plugin_install`

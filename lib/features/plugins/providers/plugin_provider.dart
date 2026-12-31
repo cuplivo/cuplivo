@@ -549,7 +549,6 @@ class PluginProvider extends ChangeNotifier {
     final directory = _directory;
     if (directory == null) return;
     final labelled = _withNames(event);
-    final deliveries = <Future<bool>>[];
     for (final pluginId in _usageRecipients) {
       final ledger = _ledgerFor(pluginId);
       var appended = false;
@@ -567,24 +566,27 @@ class PluginProvider extends ChangeNotifier {
       // The ledger is the truth, so this plugin simply does not get the event.
       final client = _client;
       if (client != null && appended) {
-        deliveries.add(
-          client.deliverGenerated(
-            pluginId,
-            labelled,
-            withContent: _contentRecipients.contains(pluginId),
-          ),
+        unawaited(
+          client
+              .deliverGenerated(
+                pluginId,
+                labelled,
+                withContent: _contentRecipients.contains(pluginId),
+              )
+              .then(
+                (delivered) {
+                  if (!delivered || _disposed) return;
+                  // Each plugin's delivery is its own signal: one live page
+                  // stalling must not hold back another plugin's redraw.
+                  _generatedRevision++;
+                  notifyListeners();
+                },
+                onError: (Object error, StackTrace stack) {
+                  debugPrint('plugin $pluginId: usage delivery failed: $error');
+                },
+              ),
         );
       }
-    }
-    if (deliveries.isEmpty) return;
-    // The client's future settles after every live page of that plugin has
-    // evaluated the event batch (or the attempt failed). Only then may the slot
-    // be told to ask again: a redraw before the page's handler ran would read
-    // the old in-memory state and invite a duplicate count.
-    final delivered = await Future.wait(deliveries);
-    if (delivered.any((delivered) => delivered) && !_disposed) {
-      _generatedRevision++;
-      notifyListeners();
     }
   }
 

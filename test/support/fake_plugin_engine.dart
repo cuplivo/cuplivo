@@ -17,9 +17,25 @@ final class FakePluginEngine extends PluginPageEngine {
   int loads = 0;
   bool sawEvent = false;
   bool _disposed = false;
+  bool _stallRender = false;
+  Completer<void>? _renderStall;
 
   /// The GenUI source the page returns for a render script.
   String Function(String script)? renderSource;
+
+  /// Holds the next render request open until [releaseRender], like a stalled
+  /// WebView platform call.
+  void stallNextRender() {
+    _stallRender = true;
+    _renderStall = Completer<void>();
+  }
+
+  void releaseRender() {
+    _stallRender = false;
+    final stall = _renderStall;
+    _renderStall = null;
+    if (stall != null && !stall.isCompleted) stall.complete();
+  }
 
   @override
   void handleCalls(Future<Object?> Function(Object? message) callback) {
@@ -58,6 +74,9 @@ final class FakePluginEngine extends PluginPageEngine {
     }
     final match = RegExp(r'__cuplivo\.render\((\d+)').firstMatch(script);
     if (match == null) return;
+    if (_stallRender) {
+      await (_renderStall ??= Completer<void>()).future;
+    }
     final source = renderSource?.call(script) ?? 'root = Text(text="ok")';
     unawaited(
       handler!(<String, Object?>{

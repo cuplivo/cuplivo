@@ -429,6 +429,39 @@ void main() {
     expect(marked, ['sidebar.footer', 'composer.header', 'sidebar.footer']);
   });
 
+  test('ui.invalidate refuses a slot with no host redraw consumer', () async {
+    final marked = <String>[];
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(
+        const [PluginCapabilities.footer, PluginCapabilities.storage],
+        contributes: {
+          'slots': [
+            {
+              'slot': 'selection.actions',
+              'actions': [
+                {
+                  'id': 'lookup',
+                  'title': {'en': 'Look up'},
+                },
+              ],
+            },
+          ],
+        },
+      ),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      onInvalidate: marked.add,
+    );
+    final answer = await gate.call('ui', {
+      'action': 'invalidate',
+      'slot': 'selection.actions',
+    });
+    expect(answer['ok'], isFalse);
+    expect(answer['error'], contains('no host redraw consumer'));
+    expect(marked, isEmpty);
+  });
+
   test('ui.open_panel still reaches the host panel', () async {
     var opened = 0;
     final gate = PluginCapabilityGate(
@@ -436,6 +469,7 @@ void main() {
       manifest: manifestWith(const [
         PluginCapabilities.footer,
         PluginCapabilities.storage,
+        PluginCapabilities.workspace,
       ]),
       store: PluginDataStore(root: root.path),
       log: (_) {},
@@ -451,6 +485,27 @@ void main() {
     expect(opened, 1);
   });
 
+  test('ui.open_panel refuses a plugin that has no page', () async {
+    var opened = 0;
+    final gate = PluginCapabilityGate(
+      pluginId: 'dev.test.gate',
+      manifest: manifestWith(const [
+        PluginCapabilities.footer,
+        PluginCapabilities.storage,
+      ]),
+      store: PluginDataStore(root: root.path),
+      log: (_) {},
+      openPanel: () {
+        opened++;
+        return true;
+      },
+    );
+    final answer = await gate.call('ui', {'action': 'open_panel'});
+    expect(answer['ok'], isFalse);
+    expect(answer['error'], contains('has no page to open'));
+    expect(opened, 0);
+  });
+
   test('ui.open_panel refuses instead of reporting a fake success', () async {
     PluginCapabilityGate gate({bool Function()? openPanel}) =>
         PluginCapabilityGate(
@@ -458,6 +513,7 @@ void main() {
           manifest: manifestWith(const [
             PluginCapabilities.footer,
             PluginCapabilities.storage,
+            PluginCapabilities.workspace,
           ]),
           store: PluginDataStore(root: root.path),
           log: (_) {},

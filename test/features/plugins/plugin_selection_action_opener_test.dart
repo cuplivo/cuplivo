@@ -26,8 +26,13 @@ final class _SelectionProvider extends PluginProvider {
   _SelectionProvider()
     : super(directoryLoader: () async => Directory.systemTemp);
 
+  bool? openPanelWasNullAtRenderer;
+
   @override
-  Future<PluginRenderer> renderer() async => _FixedRenderer();
+  Future<PluginRenderer> renderer() async {
+    openPanelWasNullAtRenderer = openPanel == null;
+    return _FixedRenderer();
+  }
 }
 
 void main() {
@@ -69,6 +74,16 @@ void main() {
         provider.openPanel,
         isNotNull,
         reason: 'the selection surface owns an opener while it is on screen',
+      );
+      expect(
+        provider.openPanelWasNullAtRenderer,
+        isTrue,
+        reason: 'the opener is installed only once the surface is ready',
+      );
+      expect(
+        provider.openPanel!('another-plugin'),
+        isFalse,
+        reason: 'another plugin must not consume this surface opener',
       );
 
       Navigator.of(tester.element(find.byType(Dialog))).pop();

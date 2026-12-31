@@ -914,23 +914,29 @@ runtime 的 context 仍是 `{}`。切会话/标题变化是新 surface（旧树�
 `footer`（既有规则同时要求 `storage`）；`chat.read` 不扩，能力仍是 17 个。
 
 **事件时序**：生成事件先写账本，再送进每个 live 页面；该插件所有 live 页面的批次
-`evaluate` 真正结束后才 bump `generatedRevision` 并通知槽位；没有 live runtime 不
+`evaluate` 真正结束后才 bump 该插件的槽位 revision（`generatedRevision` 仅保留为全局
+兼容计数）并通知槽位；没有 live runtime 不
 新建页面、不补发、不 bump。**这只保证事件 handler 的同步部分执行**：`emitBatch`
 不 await handler 返回的 Promise，async handler 在 `await` 之后更新状态时，必须在完成
 后调用 `cuplivo.ui.invalidate(slot)` 请求重画。`cpl-token-ratio` 的 handler 是同步的，
 其 summary 在事件送达前已包含本轮，所以 footer 重画后不再重复计数（见
 `rounds/i1187-conversation-slots.md`）。
 某插件账本 append 失败时该插件不收到这条事件（日志记录），避免事件与账本 summary 分裂。
-每个插件的交付独立 bump/通知（不等待其它插件）；render 路径的 ready/evaluate 有界
-超时，卡死页面不会把整个 generatedRevision 冻结；首次加载的 `catalog.read` /
-`mountView` / `documentFor` / `runtime.load` 也在同一个 `timeout` 内有界失败并清理 view。
+每个插件的交付独立 bump/通知（不等待其它插件），各插件有独立的 `slotRevision`，
+B 的交付不会改变 A 的槽位 revision；render 路径的 ready/evaluate 有界
+超时，卡死页面不会冻结其它插件或其它槽位的 revision；首次加载的 `catalog.read` /
+`mountView` / `documentFor` / `runtime.load` 也在同一个 `timeout` 内有界失败并清理 view；
+`plugin_try` 的 draft 加载同样受 10s 预算约束并释放 view。
 
 **作者 API**：`cuplivo.ui.invalidate(slot)` 走既有 `ui` 通道、`footer` 能力；slot
-必须在 `manifest.contributes.slots`，否则拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
+必须在 `manifest.contributes.slots` 且必须是有宿主重渲染消费者的三个会话槽位，否则
+拒绝；同插件同槽位 ≥2 s 节流，窗口内返回
 `ok:true,result:false`；只标脏，下一帧只重渲染该插件在该槽位的 surface，不重载文档、
-不重建 WebView。同通道暴露 `cuplivo.ui.open_panel()`：只有当前表面有真实 opener 才成功，
-否则返回可读 `ok:false` 错误，不假成功；选中文字动作的 opener 在弹层结束时清除；
-shim 版本 5。
+不重建 WebView。已挂载但被遮住的槽位仍会重渲染；未挂载的 revision 保留到下次挂载。
+同通道暴露 `cuplivo.ui.open_panel()`：只有当前表面有真实 opener 且插件确有页面
+（manifest.ui 非空）才成功，否则返回可读 `ok:false` 错误，不假成功；选中文字动作的
+opener 在弹层结束时清除、且只接受该插件 id（同插件其它 surface 在弹层期间的共享是
+已知边界）；shim 版本 5。
 
 **作者工具与文档**：`plugin_try` 的 enum/白名单/默认槽位、footer 草稿模板、creator
 prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`，更新

@@ -1033,6 +1033,175 @@ void main() {
     expect(await client.render('cpl-async'), contains('new'));
   });
 
+  test(
+    'a draft whose page never finishes loading fails within its budget and is disposed',
+    () async {
+      final root = await Directory.systemTemp.createTemp('draft_load_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final manifest = PluginManifest.fromJson(<String, dynamic>{
+        'schema': 1,
+        'id': 'cpl-draft-load',
+        'name': 'Draft load',
+        'description': 'test',
+        'version': '0.1.0',
+        'api': 1,
+        'runtime': 'js',
+        'entry': 'main.js',
+        'capabilities': <String>[],
+      });
+      final hanging = _NeverLoadingView();
+      final healthy = FakeWebView();
+      answerWith(healthy, 'root = Text(text="ok")');
+      var mountCalls = 0;
+      final client = PluginWebClient(
+        catalog: PluginCatalog(
+          directory: Directory(p.join(root.path, 'plugins')),
+        ),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async {
+          mountCalls++;
+          return mountCalls == 1 ? hanging : healthy;
+        },
+      );
+      addTearDown(client.dispose);
+
+      final stopwatch = Stopwatch()..start();
+      await expectLater(
+        client
+            .renderDraft(
+              draftId: 'd-1234abcd',
+              manifest: manifest,
+              readFile: (relative) async => relative == 'main.js'
+                  ? 'function render() { return "root = Text(text=\\"ok\\")"; }'
+                  : null,
+              baseUrl: 'file://${root.path}/',
+              storeRoot: root,
+              grantedCapabilities: const <String>{},
+              timeout: const Duration(milliseconds: 50),
+            )
+            .timeout(const Duration(seconds: 2)),
+        throwsA(isA<PluginHostException>()),
+      );
+      expect(hanging.disposed, isTrue);
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
+
+      // The failed try released its view and does not block the next draft.
+      expect(
+        await client
+            .renderDraft(
+              draftId: 'd-1234abcd',
+              manifest: manifest,
+              readFile: (relative) async => relative == 'main.js'
+                  ? 'function render() { return "root = Text(text=\\"ok\\")"; }'
+                  : null,
+              baseUrl: 'file://${root.path}/',
+              storeRoot: root,
+              grantedCapabilities: const <String>{},
+              timeout: const Duration(seconds: 2),
+            )
+            .timeout(const Duration(seconds: 3)),
+        contains('ok'),
+      );
+    },
+  );
+
+  test(
+    'an overflowed event waits for the next evaluate before settling',
+    () async {
+      final root = await Directory.systemTemp.createTemp('overflow_test');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final catalogRoot = Directory(p.join(root.path, 'plugins'));
+      final pluginDir = Directory(p.join(catalogRoot.path, 'cpl-overflow'));
+      await pluginDir.create(recursive: true);
+      await File(p.join(pluginDir.path, 'plugin.json')).writeAsString(
+        jsonEncode(<String, Object?>{
+          'schema': 1,
+          'id': 'cpl-overflow',
+          'name': 'Overflow',
+          'description': 'test',
+          'version': '1.0.0',
+          'api': 1,
+          'runtime': 'js',
+          'entry': 'main.js',
+          'capabilities': ['events', 'usage'],
+        }),
+      );
+      await File(p.join(pluginDir.path, 'main.js')).writeAsString(
+        'function render() { return "root = Text(text=\\"ok\\")"; }',
+      );
+      final view = FakeWebView();
+      answerWith(view, 'root = Text(text="ok")');
+      final client = PluginWebClient(
+        catalog: PluginCatalog(directory: catalogRoot),
+        storeRoot: (_) => p.join(root.path, 'store'),
+        mountView: (_) async => view,
+      );
+      addTearDown(client.dispose);
+      await client.render('cpl-overflow');
+
+      final event = PluginUsageEvent(
+        at: DateTime(2026, 12, 13, 12),
+        providerId: 'p',
+        providerName: 'P',
+        modelId: 'm',
+        modelName: 'M',
+        assistantId: null,
+        assistantName: null,
+        conversationId: 'c',
+        conversationTitle: 'C',
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        totalTokens: 2,
+      );
+      final completed = <int>[];
+      final deliveries = <Future<bool>>[];
+      for (var i = 0; i < PluginWebClient.eventQueueLimit + 1; i++) {
+        final index = i;
+        deliveries.add(
+          client
+              .deliverGenerated('cpl-overflow', event, withContent: false)
+              .then((delivered) {
+                completed.add(index);
+                return delivered;
+              }),
+        );
+      }
+      // The oldest event was dropped by the cap, but no evaluate has run yet.
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isEmpty);
+      expect(
+        view.scripts.where((script) => script.contains('__cuplivo.emitBatch')),
+        isEmpty,
+      );
+
+      final stopwatch = Stopwatch()..start();
+      while (!view.scripts.any(
+            (script) => script.contains('__cuplivo.emitBatch'),
+          ) &&
+          stopwatch.elapsed < const Duration(seconds: 3)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        view.scripts.any((script) => script.contains('__cuplivo.emitBatch')),
+        isTrue,
+      );
+      expect(
+        await deliveries.first.timeout(const Duration(seconds: 2)),
+        isTrue,
+      );
+      expect(completed, contains(0));
+
+      await client.dispose();
+      await Future.wait(deliveries).timeout(const Duration(seconds: 3));
+    },
+  );
+
   group('a creator draft', () {
     late Directory root;
     late Directory catalogRoot;

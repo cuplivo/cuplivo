@@ -83,9 +83,12 @@
   仍以 B 的 `conversationId` 选择，只显示 B 的值或 No data，切换瞬间不保留 A 的树。
 - **生成事件时序**：宿主先写插件账本，再把事件批次送进 live 页面；等该插件所有
   live 页面的 `evaluate` 都结束（成功、失败都算 settled）后才 bump
-  `generatedRevision` 并通知槽位。没有 live runtime 时不新建页面、不补发、不 bump。
+  该插件的槽位 revision（per-plugin generated 计数 + 该插件+槽位 invalidate 计数；
+  全局 `generatedRevision` 仅保留作兼容计数）并通知槽位。没有 live runtime 时不新建
+  页面、不补发、不 bump。
 - **独立交付与有界等待**：每个插件的交付各自完成后单独 bump/通知，不等待其它
-  插件；render 路径的 `ready` 与 `evaluate` 都有超时（runtime 的 `timeout`，真实
+  插件；每个插件有自己的 `slotRevision`，一个插件的交付不会移动其它插件的槽位
+  revision。render 路径的 `ready` 与 `evaluate` 都有超时（runtime 的 `timeout`，真实
   引擎单次 `evaluate` 5 s），超时后该 key 的渲染计数一定回落并继续 flush 事件
   队列；首次加载的 `catalog.read`/`mountView`/`documentFor`/`runtime.load`
   也有同一个 `timeout`（页面首次加载失败会清理 view 并报可读错误）。一个卡死页面
@@ -105,7 +108,7 @@
   });
   ```
 
-  `generatedRevision` 的 bump 同样只等待 `evaluate`，不等待 async handler 的
+  槽位 revision 的 bump 同样只等待 `evaluate`，不等待 async handler 的
   Promise；需要精确状态的插件以账本/`storage` 为准。
 
 ## 4. 作者主动刷新
@@ -115,10 +118,14 @@ await cuplivo.ui.invalidate('sidebar.footer');
 ```
 
 走现有 `ui` 通道，要求 `footer` 能力，并且 `slot` 必须出现在 `manifest.contributes.slots`
-（否则拒绝：`slot "…" is not declared by this plugin`）。
+（否则拒绝：`slot "…" is not declared by this plugin`）。只接受三个有宿主重渲染消费者的
+会话槽位（`sidebar.footer` / `composer.header` / `composer.footer`）；其它已声明槽位
+（如 `selection.actions`）会返回可读错误，不会假装标脏成功。
 
 - 只是标脏：宿主在下一帧让对应插件在该槽位的 surface 重渲染，**不重载文档、
   不重建 WebView、不串会话**。没有挂载实例时保留脏标记，下次挂载渲染时生效。
+  已挂载但被全屏面板/其它路由遮住的槽位仍会随 revision 重渲染（当前不做可见性裁剪）；
+  未挂载的槽位没有实例可算，revision 留在 provider。
 - 同一插件同一槽位 **≥ 2 秒** 才接受一次；窗口内的再次调用 resolve 为 `false`
   （调用本身仍成功，`ok: true`），首次接受 resolve 为 `true`。
 - 不同槽位分别计；同一插件在不同页面（例如面板与 footer 共用 default runtime，
@@ -126,8 +133,12 @@ await cuplivo.ui.invalidate('sidebar.footer');
 - 同通道还暴露 `cuplivo.ui.open_panel()`（无参数）。只有宿主在当前表面提供了真正的
   页面 opener（例如选中文字动作设置的 opener）才 resolve `true`；没有 opener 或 opener
   拒绝时返回可读的 `ok:false` 错误（`no panel opener …`），不会假成功。
+- 插件必须真的能打开页面（`manifest.ui` 非空，即声明了合法的 `panel` 或 `workspace`）；
+  没有页面的插件调用 `open_panel()` 会得到 `plugin … has no page to open`。
 - 选中文字动作的 opener 只在该动作的弹层/对话框显示期间存在：弹层关闭（含异常
-  退出）时清除；footer/面板页在它结束后拿不到这个陈旧 opener。
+  退出）时清除，并且只接受本次动作的插件 id（其它插件调用返回 `false`）。同一插件的
+  其它 surface 若在弹层打开期间调用 `open_panel()`，仍共享这个进程级 opener——这是
+  当前已知边界；弹层关闭后它就不存在。
 - shim 版本：5。
 
 ## 5. 安装授权口径

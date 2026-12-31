@@ -73,6 +73,9 @@ Future<void> showPluginSelectionAction(
   // for this selection-action surface; leaving it behind would let a footer use
   // a stale route opener after the sheet/dialog is gone.
   bool openPanel(String id) {
+    // Only this action's own plugin may consume the opener; a footer or another
+    // plugin calling open_panel while the sheet is up must not navigate here.
+    if (id != pluginId) return false;
     // The plugin's page is a normal route now (round U-WebView-Host A); its
     // body hosts the document the runtime already holds, so this is not a
     // second document either.
@@ -87,7 +90,6 @@ Future<void> showPluginSelectionAction(
     return true;
   }
 
-  provider.openPanel = openPanel;
   try {
     final host = await provider.renderer();
     if (!context.mounted) return;
@@ -102,6 +104,7 @@ Future<void> showPluginSelectionAction(
       ),
     );
 
+    provider.openPanel = openPanel;
     if (PlatformUtils.isDesktopTarget) {
       await showDialog<void>(
         context: context,

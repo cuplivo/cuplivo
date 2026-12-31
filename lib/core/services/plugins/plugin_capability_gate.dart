@@ -195,6 +195,12 @@ class PluginCapabilityGate {
     'ui': PluginOperation(PluginCapabilities.footer, (payload) async {
       final action = payload['action']?.toString() ?? '';
       if (action == 'open_panel') {
+        if (manifest.ui.isEmpty) {
+          return <String, Object?>{
+            'ok': false,
+            'error': 'plugin $pluginId has no page to open',
+          };
+        }
         final open = openPanel;
         if (open == null) {
           return <String, Object?>{
@@ -216,6 +222,14 @@ class PluginCapabilityGate {
           return <String, Object?>{
             'ok': false,
             'error': 'slot "$slot" is not declared by this plugin',
+          };
+        }
+        if (!PluginSlotNames.sessionSlots.contains(slot)) {
+          return <String, Object?>{
+            'ok': false,
+            'error':
+                'slot "$slot" has no host redraw consumer; invalidate works '
+                'only for the three session slots',
           };
         }
         final throttle = invalidateThrottle;

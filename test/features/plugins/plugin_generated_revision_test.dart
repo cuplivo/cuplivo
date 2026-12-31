@@ -39,7 +39,8 @@ void main() {
         'api': 1,
         'runtime': 'js',
         'entry': 'main.js',
-        'capabilities': ['events', 'usage', 'footer', 'storage'],
+        'capabilities': ['events', 'usage', 'footer', 'storage', 'workspace'],
+        'ui': 'ui/index.html',
         'contributes': {
           'slots': [
             {'slot': 'sidebar.footer'},
@@ -50,6 +51,10 @@ void main() {
     await File(p.join(dir.path, 'main.js')).writeAsString(
       'function render() { return "root = Text(text=\\"ok\\")"; }',
     );
+    await Directory(p.join(dir.path, 'ui')).create(recursive: true);
+    await File(
+      p.join(dir.path, 'ui', 'index.html'),
+    ).writeAsString('<!doctype html><html><body></body></html>');
     PluginPageEngines.instance.debugCreateEngine = (page, onTerminated) async {
       return FakePluginEngine(key: page);
     };

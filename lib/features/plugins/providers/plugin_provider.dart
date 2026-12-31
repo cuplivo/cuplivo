@@ -149,22 +149,29 @@ class PluginProvider extends ChangeNotifier {
   /// get the content tier of a `generated` event.
   Set<String> _contentRecipients = const <String>{};
 
-  /// Bumped when a usage event reached at least one live page, so footer slots
-  /// redraw without waiting for their own cadence.
+  /// Total successful usage-event deliveries, kept as the compatibility
+  /// signal for callers that only need "an event was delivered"; the slots
+  /// themselves read the per-plugin counts through [slotRevision].
   int get generatedRevision => _generatedRevision;
   int _generatedRevision = 0;
+
+  /// Per-plugin successful delivery counts. One plugin's event must not move
+  /// another plugin's slots: a plugin whose own event is still queued (or
+  /// whose render is stalled) keeps its old revision until its delivery settles.
+  final Map<String, int> _pluginGenerated = <String, int>{};
 
   /// Per plugin+slot counts from `cuplivo.ui.invalidate`. Kept apart from
   /// [generatedRevision] so an explicit invalidate redraws the slot the plugin
   /// named without redrawing every other slot in the app.
   final Map<String, int> _slotInvalidations = <String, int>{};
 
-  /// What one plugin's contribution to [slot] reads as its revision: global
-  /// generation refreshes still reach every slot, and an explicit invalidate
-  /// moves only the pair it names.
+  /// What one plugin's contribution to [slot] reads as its revision. Only
+  /// this plugin's delivered events and this plugin+slot invalidate move it;
+  /// another plugin's delivery cannot redraw this surface.
   int slotRevision(String pluginId, String slot) {
+    final generated = _pluginGenerated[pluginId] ?? 0;
     final bumped = _slotInvalidations['$pluginId\u0000$slot'] ?? 0;
-    return _generatedRevision + bumped;
+    return generated + bumped;
   }
 
   /// The manifest's scope for one plugin's contribution to [slot]. An
@@ -590,6 +597,8 @@ class PluginProvider extends ChangeNotifier {
                   // stalling must not hold back another plugin's redraw. This
                   // follows evaluate completion, not async event-handler
                   // promises (those use cuplivo.ui.invalidate when done).
+                  _pluginGenerated[pluginId] =
+                      (_pluginGenerated[pluginId] ?? 0) + 1;
                   _generatedRevision++;
                   notifyListeners();
                 },

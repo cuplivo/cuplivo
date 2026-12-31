@@ -75,7 +75,6 @@ class _PluginFooterSlotState extends State<PluginFooterSlot> {
         renderer: host,
         pluginIds: ids,
         slot: widget.slot,
-        revision: provider.generatedRevision,
         revisions: {
           for (final id in ids) id: provider.slotRevision(id, widget.slot),
         },

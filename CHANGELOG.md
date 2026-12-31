@@ -14,6 +14,7 @@
 - **Plugin slot scope**: a slot can declare `"scope": "conversation"` (default) or `"global"`; a global contribution receives no conversation id or title and keeps its rendered surface across conversation switches. The bundled usage and hello samples are global
 - **Plugin refresh timing**: a finished reply's event reaches the live page before slots are asked to redraw, and the bundled usage sample no longer double-counts it
 - **Plugin event handlers**: a handler's returned promise is not awaited; an async handler must call `cuplivo.ui.invalidate(slot)` after its async work to request a redraw. Initial page creation and loading now fail within the render timeout instead of hanging
+- **Plugin slot/event isolation**: each plugin has its own slot revision so another plugin's event cannot redraw it; overflowed event waiters settle after the next evaluate; `invalidate` accepts only the three session slots; `open_panel` requires a real page; creator draft loading respects its time budget
 
 ## [6.6.0] - 2026-12-29
 

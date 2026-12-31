@@ -59,8 +59,9 @@ backgroundIntervalSeconds / http / tools / settings`，以及安装时一次的�
 **高度预算是硬的**（读代码算的）：`Text`≈23、`Badge`≈24、`Progress`≈28，
 而 `Metric` 是卡片 **≈76**。所以页脚只能用行内组件；这条靠文档与安装卡预览，不靠校验强制。
 
-失效是**推**不是轮询：`invalidate` 打脏标记，宿主按可见性裁剪、同插件同槽位 ≥2 s 才重算；
-会话槽位见 [`../chat-slots.md`](../chat-slots.md)。
+失效是**推**不是轮询：`invalidate` 打脏标记、同插件同槽位 ≥2 s 才重算（当前不做可见性
+裁剪：已挂载但被遮住的槽位仍会重渲染；未挂载的 revision 保留到下次挂载）。仅三个
+会话槽位有宿主重渲染消费者；会话槽位见 [`../chat-slots.md`](../chat-slots.md)。
 
 ## 三、要你点头的两件事
 

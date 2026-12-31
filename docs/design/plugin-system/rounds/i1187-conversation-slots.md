@@ -29,8 +29,9 @@ and hide with the composer in message selection; `sidebar.footer` lives in
 selection and stays on desktop selection as before.
 
 **Event order.** The host writes the plugin ledger, queues the generated event
-for every live page, and bumps `generatedRevision` / notifies slots only after
-all those pages' batch `evaluate` calls settle (success or failure). No live
+for every live page, and bumps that plugin's slot revision (`generatedRevision`
+remains a global compatibility counter) / notifies slots only after all those
+pages' batch `evaluate` calls settle (success or failure). No live
 runtime means no new runtime, no replay and no bump. This fixes the duplicate
 count in `cpl-token-ratio`: its ledger summary already includes the round before
 the event is delivered, so the footer now renders after its synchronous event
@@ -41,21 +42,31 @@ an async handler that updates state after an `await` must call
 `cuplivo.ui.invalidate(slot)` when its work is done.
 If a plugin's ledger append fails, that plugin is not offered the event (the
 failure is logged), so a delivered event always means its summary holds the round.
-Each plugin's delivery notifies on its own (no global wait across plugins), and the
-render path bounds `ready`/`evaluate`; first-load creation also bounds
+Each plugin's delivery notifies on its own (no global wait across plugins) and
+each plugin has its own `slotRevision`, so another plugin's delivery never moves
+this plugin's slots. Queue overflow drops the oldest event but its waiter still
+settles only after the next batch `evaluate` (or runtime forget/dispose). The
+render path bounds `ready`/`evaluate`; first-load creation and the creator
+draft's whole load/cut-off also bound
 `catalog.read`/`mountView`/`documentFor`/`runtime.load` within the same timeout,
 so one stalled page cannot freeze every plugin's revision.
 
 **Author API.** `cuplivo.ui.invalidate(slot)` uses the existing `ui` channel
 and the `footer` capability. The slot must be in `manifest.contributes.slots`
-(otherwise refused); the same plugin+slot is throttled to one mark per 2 s and
+and must be one of the three session slots (other declared slots have no host
+redraw consumer and are refused); the same plugin+slot is throttled to one mark per 2 s and
 a throttled call resolves `false` (still `ok: true`). It marks dirty only and
 the host redraws that plugin's contribution on the next frame — no document
-reload, no WebView rebuild, no cross-conversation carry. `cuplivo.ui.open_panel()`
-is exposed beside it and only succeeds where the surface has a real opener;
+reload, no WebView rebuild, no cross-conversation carry. A mounted slot that is
+covered by a full-screen panel or another route still redraws (no visibility
+trimming); an unmounted slot keeps its revision until the next mount.
+`cuplivo.ui.open_panel()` is exposed beside it and only succeeds where the
+surface has a real opener and the plugin has a page (`manifest.ui` non-empty);
 otherwise it answers a readable `ok:false` error instead of a fake success. The
-selection-action opener is cleared when its dialog/sheet ends, so a footer cannot
-reuse a stale opener. The shim version is 5.
+selection-action opener is cleared when its dialog/sheet ends, accepts only that
+plugin id, and is installed once the surface is ready; another surface of the
+same plugin sharing it while the sheet is open is a known boundary. The shim
+version is 5.
 
 **Capability.** Contributing to any of the three slots requires `footer`
 (which already requires `storage`). The consent card, the `plugin_install`

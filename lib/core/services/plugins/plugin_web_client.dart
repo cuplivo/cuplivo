@@ -207,7 +207,31 @@ class PluginWebClient implements PluginRenderer {
   }) async {
     final id = 'draft:$draftId';
     final key = PluginRuntimeKey(pluginId: id, instanceId: 'draft');
-    final view = await mountView(key);
+    final deadline = DateTime.now().add(timeout);
+    Duration remaining() {
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        throw PluginHostException(
+          PluginHostErrorCode.failed,
+          'the draft did not finish loading within ${timeout.inSeconds}s',
+        );
+      }
+      return left;
+    }
+
+    Future<T> bounded<T>(Future<T> future, String message) {
+      final left = remaining();
+      return future.timeout(
+        left,
+        onTimeout: () =>
+            throw PluginHostException(PluginHostErrorCode.failed, message),
+      );
+    }
+
+    final view = await bounded(
+      mountView(key),
+      'the draft did not mount its page within ${timeout.inSeconds}s',
+    );
     final gate = PluginCapabilityGate(
       pluginId: id,
       manifest: manifest,
@@ -224,21 +248,27 @@ class PluginWebClient implements PluginRenderer {
       timeout: timeout,
     );
     try {
-      final html = await documentFor(
-        id,
-        manifest: manifest,
-        themeTokens: themeTokens?.call(),
-        readFile: readFile,
-        allowNetwork: false,
+      final html = await bounded(
+        documentFor(
+          id,
+          manifest: manifest,
+          themeTokens: themeTokens?.call(),
+          readFile: readFile,
+          allowNetwork: false,
+        ),
+        'the draft did not load its files within ${timeout.inSeconds}s',
       );
-      await runtime.load(html: html, baseUrl: baseUrl);
+      await bounded(
+        runtime.load(html: html, baseUrl: baseUrl),
+        'the draft did not finish loading within ${timeout.inSeconds}s',
+      );
       // A page plugin draws itself; asking it for a slot would fail over a
       // render() it never needed. Loading it is the whole check.
       if (manifest.ui.isNotEmpty) return '';
       return await runtime
           .render(slot: slot, inputs: inputs)
           .timeout(
-            timeout,
+            remaining(),
             onTimeout: () => throw PluginHostException(
               PluginHostErrorCode.failed,
               'the draft did not draw "$slot" within ${timeout.inSeconds}s',
@@ -462,7 +492,14 @@ class PluginWebClient implements PluginRenderer {
       delivered = true;
       final queue = _eventQueues.putIfAbsent(key, () => <_QueuedGenerated>[]);
       if (queue.length >= eventQueueLimit) {
-        queue.removeAt(0).settle();
+        final dropped = queue.removeAt(0);
+        // The dropped event is not delivered (at-most-once), but its waiter
+        // must not complete before the next batch is actually evaluated:
+        // otherwise the provider would bump the slot revision ahead of the
+        // evaluate that carries the surviving events.
+        _droppedWaiters
+            .putIfAbsent(key, () => <Completer<void>>[])
+            .add(dropped.settled);
         _droppedEvents[key] = (_droppedEvents[key] ?? 0) + 1;
       }
       final item = _QueuedGenerated(<String, Object?>{
@@ -503,7 +540,10 @@ class PluginWebClient implements PluginRenderer {
       _forgetInstance(key);
       return;
     }
-    if (runtime == null || queue == null || queue.isEmpty) return;
+    if (runtime == null || queue == null || queue.isEmpty) {
+      _settleDropped(key);
+      return;
+    }
 
     final take = queue.length < eventBatchLimit
         ? queue.length
@@ -539,7 +579,18 @@ class PluginWebClient implements PluginRenderer {
     for (final item in batch) {
       item.settle();
     }
+    _settleDropped(key);
     if (!stopped && queue.isNotEmpty) _scheduleEventFlush(key);
+  }
+
+  /// Resolves the waiters of events dropped by the queue cap once the batch
+  /// that follows them has actually been evaluated (or the page is forgotten).
+  void _settleDropped(PluginRuntimeKey key) {
+    final waiters = _droppedWaiters.remove(key);
+    if (waiters == null) return;
+    for (final waiter in waiters) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
   }
 
   void _forgetInstance(PluginRuntimeKey key) {
@@ -550,6 +601,7 @@ class PluginWebClient implements PluginRenderer {
         item.settle();
       }
     }
+    _settleDropped(key);
     _eventTimers.remove(key)?.cancel();
     _droppedEvents.remove(key);
     _eventFailures.remove(key);
@@ -589,6 +641,12 @@ class PluginWebClient implements PluginRenderer {
       }
     }
     _eventQueues.clear();
+    for (final waiters in _droppedWaiters.values) {
+      for (final waiter in waiters) {
+        if (!waiter.isCompleted) waiter.complete();
+      }
+    }
+    _droppedWaiters.clear();
     _droppedEvents.clear();
     _eventFailures.clear();
     _rendering.clear();
@@ -599,6 +657,7 @@ class PluginWebClient implements PluginRenderer {
   final _runtimes = <PluginRuntimeKey, PluginWebRuntime>{};
   final _contexts = <PluginRuntimeKey, PluginPageContext>{};
   final _eventQueues = <PluginRuntimeKey, List<_QueuedGenerated>>{};
+  final _droppedWaiters = <PluginRuntimeKey, List<Completer<void>>>{};
   final _eventTimers = <PluginRuntimeKey, Timer>{};
   final _droppedEvents = <PluginRuntimeKey, int>{};
   final _eventFailures = <PluginRuntimeKey, int>{};

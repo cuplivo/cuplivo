@@ -92,6 +92,11 @@ void main() {
     });
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(stalledRenderDone, isFalse);
+    final stalledBefore = provider.slotRevision('cpl-stall', 'sidebar.footer');
+    final healthyBefore = provider.slotRevision(
+      'cpl-healthy',
+      'sidebar.footer',
+    );
 
     PluginEvents.instance.emitMessage(
       ChatMessage(
@@ -120,6 +125,15 @@ void main() {
       'the healthy plugin never settled its event',
     );
     expect(provider.generatedRevision, 1);
+    expect(
+      provider.slotRevision('cpl-healthy', 'sidebar.footer'),
+      healthyBefore + 1,
+    );
+    expect(
+      provider.slotRevision('cpl-stall', 'sidebar.footer'),
+      stalledBefore,
+      reason: "another plugin's delivery must not move this plugin's slot",
+    );
     expect(stalledRenderDone, isFalse);
     expect(
       stalledEngine.scripts.where(
@@ -138,6 +152,10 @@ void main() {
       'the stalled plugin never settled its event after release',
     );
     expect(provider.generatedRevision, 2);
+    expect(
+      provider.slotRevision('cpl-stall', 'sidebar.footer'),
+      stalledBefore + 1,
+    );
     expect(
       stalledEngine.scripts.where(
         (script) => script.contains('__cuplivo.emitBatch'),

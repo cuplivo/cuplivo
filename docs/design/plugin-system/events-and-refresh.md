@@ -67,18 +67,20 @@ await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲�
   `invalidate` 只 bump 该插件+槽位的 revision，由 `PluginSlotView` 单独重问一次
   `render()`。两者不会合并成同一轮，事件 handler 内触发 `invalidate` 也会产生第二次
   render；async handler 必须在异步工作完成后自行调用 `invalidate`。
-- 槽位不可见（不在屏幕上、或所在页被关掉）时**不重算**，只保留脏标记。
+- 槽位不在树上（未挂载、或所在页被关掉）时没有实例可重算：revision 保留在 provider，
+  下次挂载时再渲染。**已挂载但被全屏面板或其它路由遮住的槽位仍会随 revision/事件
+  重渲染**（当前不做可见性裁剪，不承诺“隐藏时不重算”）。
 
 实现口径（#1187）：`invalidate` 只 bump 该插件+槽位的 revision，对应 `PluginSlotView` 在下一帧
 重问一次 `render()`；不重载文档、不重建 WebView。`generated` 事件则要等批次 `evaluate`
-真正结束（成功或失败）后才 bump 全局 revision 并通知槽位。render 的 `ready`/`evaluate`
+真正结束（成功或失败）后才 bump 该插件的 revision 并通知槽位。render 的 `ready`/`evaluate`
 有界超时，超时释放该页面的渲染计数并继续 flush 队列；每个插件的事件交付独立通知，
 一个卡死页面不会阻塞其它插件。
 `scope: "global"` 的会话槽位不因切会话重画（inputs 不变，不复用 conversation keys）；
 它仍由定时刷新、`generated` 事件与 `cuplivo.ui.invalidate` 驱动。首次加载/acquire
 同样受 `timeout` 约束（`catalog.read`/`mountView`/`documentFor`/`runtime.load`）。
 
-这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合并、按可见性裁剪**。
+这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合批、按插件隔离**。
 
 ## 5. 顺序与丢失
 
@@ -97,7 +99,7 @@ await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲�
 | 事件队列满 | 丢最旧 + `dropped: n`，不报错 |
 | 投递期间插件超时 | 该批事件丢失；连续两次失败后停止该插件 runtime，不重试 |
 | 插件在事件里 invalidate 自己 | 独立路径，产生第二次 render；async handler 必须在异步工作完成后调用 invalidate |
-| 槽位不可见 | 不重算，revision/脏标记保留到下次挂载 |
+| 槽位未挂载 / 页面已关闭 | 无实例可算，revision 保留到下次挂载；已挂载但被遮住的槽位仍会重渲染 |
 | 应用进入后台 | 停 `tick` 与事件投递；`app.background` 是最后一条 |
 
 ## 7. 与 `background` 能力的关系

@@ -14,6 +14,7 @@
 - **插件槽位作用域**：槽位可声明 `"scope": "conversation"`（默认）或 `"global"`；global 贡献不接收会话 id 与标题，切会话时保留已渲染的 surface。内置用量与 hello 样例改为 global
 - **插件刷新时序**：回复结束的事件先送到 live 页面，再让槽位重渲染；内置用量样例不再重复计数
 - **插件事件处理器**：handler 返回的 Promise 不会被宿主 await；async handler 必须在异步工作完成后调用 `cuplivo.ui.invalidate(slot)` 请求重画。首次页面创建/加载现在会在渲染超时内失败，不再无限挂起
+- **插件槽位/事件隔离**：每个插件有自己的槽位 revision，别的插件事件不会让它重画；队列溢出事件的 waiter 等下一批 evaluate 后才 settle；`invalidate` 只接受三个会话槽位；`open_panel` 要求插件确有页面；creator 草稿加载遵守时间预算
 
 ## [6.6.0] - 2026-12-29
 

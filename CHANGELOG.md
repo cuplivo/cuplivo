@@ -11,6 +11,7 @@
 ### Changed
 
 - **Conversation plugin slots**: a plugin can now appear in `sidebar.footer`, `composer.header` (above the input) and `composer.footer` (below it); these session slots require the `footer` capability and receive the current conversation's id and title (never its message text). Switching conversations renders a fresh surface at once, while same-conversation refreshes keep the plugin's local UI state
+- **Plugin slot scope**: a slot can declare `"scope": "conversation"` (default) or `"global"`; a global contribution receives no conversation id or title and keeps its rendered surface across conversation switches. The bundled usage and hello samples are global
 - **Plugin refresh timing**: a finished reply's event reaches the live page before slots are asked to redraw, and the bundled usage sample no longer double-counts it
 
 ## [6.6.0] - 2026-12-29

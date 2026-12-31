@@ -50,8 +50,8 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
             'enum': <String>['footer', 'panel'],
             'description':
                 'For a new plugin only. footer: one line at the bottom of the '
-                'sidebar (slot sidebar.footer). panel: a page the user opens '
-                'from Settings.',
+                'sidebar (slot sidebar.footer, scope global). panel: a page '
+                'the user opens from Settings.',
           },
           'id': <String, dynamic>{
             'type': 'string',
@@ -100,10 +100,10 @@ pluginCreatorToolDefinitions() => <Map<String, dynamic>>[
           'inputs': <String, dynamic>{
             'type': 'object',
             'description':
-                'Values the slot passes to render(). Optional. For a session '
-                'slot pass conversationId and conversationTitle to preview the '
-                'with-conversation shape; omit them to preview the no-session '
-                'shape.',
+                'Values plugin_try passes to render() verbatim. Optional. At '
+                'runtime a conversation-scope slot adds conversationId and '
+                'conversationTitle; a global slot never receives them, and '
+                'keeps its surface across a conversation switch.',
           },
         },
         'required': <String>['draftId'],

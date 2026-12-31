@@ -62,3 +62,27 @@ or message body in inputs; no runtime per conversation; no schema or sync
 protocol change; the right-hand topics drawer does not mount the footer a
 second time. `composer.*` and `sidebar.footer` keep the ≈44 px inline budget
 (documented, not validated).
+
+## Follow-up: slot scope (`clarity-myazmt1d-17d97c`, plan A)
+
+`contributes.slots[]` gains an optional `"scope": "conversation" | "global"`.
+Session slots default to `conversation`; an invalid value fails manifest
+validation.
+
+- `conversation` keeps the contract above: `{conversationId, conversationTitle}`
+  while a conversation is open (both omitted with none), and a switch is a new
+  surface (old tree hidden, controller replaced, late answers dropped).
+- `global` is independent of the conversation: no conversation keys are passed,
+  and a switch leaves its inputs unchanged, so `PluginSlotView` does not reload,
+  dispose or show loading; controller, JS runtime and timer state survive. It
+  still redraws on a timer, a `generated` event or `cuplivo.ui.invalidate`.
+- Scope travels from `PluginSlotSpec` to `PluginSummary.slotScopes`, then
+  `PluginProvider.slotScopeFor` feeds `PluginFooterSlot`/`PluginSlotStrip`'s
+  per-plugin `inputsByPlugin`; non-session slots and `selection.actions` are
+  untouched.
+- The bundled `cpl-hello` (0.1.2) and `cpl-token-ratio` (0.2.9) declare
+  `"scope": "global"` on `sidebar.footer`; the creator prompt, `plugin_try`
+  descriptions and the footer draft template mention the two scopes.
+- Consent copy is unchanged this round (per user direction); the disclosure
+  text describes conversation-scoped slots, and a `global` contribution receives
+  no conversation id or title.

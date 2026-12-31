@@ -1436,9 +1436,11 @@ Confirmed limitations (evidence first, carried by ADR-0013):
   `selection.actions`, …). The slot name and its inputs reach the plugin as `render(slot, inputs)`. A slot is mounted
   only where the app actually renders it; the rest are vocabulary the manifest may use and no surface answers yet.
   The three conversation slots (`sidebar.footer`, `composer.header`, `composer.footer`) require the `footer`
-  capability and receive `{conversationId, conversationTitle}` while a conversation is open; with none open both keys
-  are omitted. Switching conversations is a new surface (old tree hidden, controller replaced, late answers dropped),
-  while a same-conversation refresh keeps the controller and its local state. These inputs are not part of
+  capability. A slot declaration may set `"scope": "conversation"` (default) or `"global"`: a conversation-scoped
+  slot receives `{conversationId, conversationTitle}` while a conversation is open (both omitted with none), and
+  switching conversations is a new surface (old tree hidden, controller replaced, late answers dropped); a global
+  slot receives neither key, and a switch leaves its inputs unchanged (no reload, dispose or loading; state kept).
+  Same-conversation refresh keeps the controller and its local state. These inputs are not part of
   `cuplivo.context()`, and the page's runtime key stays the default one (no WebView per conversation).
 - **模型角色 (model role)**: A purpose a plugin names under `llm.roles` ("definition & origin"). The plugin never names a
   provider or a model; it asks by role, and the host resolves the role to a model at call time.

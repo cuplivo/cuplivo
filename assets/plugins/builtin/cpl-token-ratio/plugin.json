@@ -9,7 +9,7 @@
     "zh": "侧栏底部显示今日 token 用量与峰谷倒计时",
     "en": "Today's tokens and the price window, in the sidebar footer"
   },
-  "version": "0.2.8",
+  "version": "0.2.9",
   "api": 1,
   "runtime": "js",
   "entry": "main.js",
@@ -25,6 +25,7 @@
     "slots": [
       {
         "slot": "sidebar.footer",
+        "scope": "global",
         "refresh": {
           "visibleEverySec": 30
         }

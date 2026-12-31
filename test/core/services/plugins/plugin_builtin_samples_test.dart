@@ -141,8 +141,8 @@ void main() {
 
   test('the footer samples target the sidebar footer', () {
     for (final entry in <String, String>{
-      'cpl-hello': '0.1.1',
-      'cpl-token-ratio': '0.2.8',
+      'cpl-hello': '0.1.2',
+      'cpl-token-ratio': '0.2.9',
     }.entries) {
       final manifest = PluginManifest.fromJson(
         (jsonDecode(
@@ -155,6 +155,7 @@ void main() {
       );
       expect(manifest.version, entry.value);
       expect(manifest.slots.single.slot, 'sidebar.footer');
+      expect(manifest.slots.single.scope, PluginSlotScope.global);
     }
   });
 

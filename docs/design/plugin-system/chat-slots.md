@@ -28,9 +28,23 @@
 贡献这三个槽位要求清单声明 `footer` 能力（既有规则同时要求 `storage`）；
 未声明 `footer` 的清单在安装时就不接受这些槽位。
 
+### 槽位作用域：`scope`
+
+`contributes.slots[]` 可声明可选的 `"scope": "conversation" | "global"`（缺省
+`conversation`；其他值在清单校验时被拒绝）。
+
+- `conversation`（默认）：贡献依赖当前会话，收到 `{conversationId,
+  conversationTitle}`（无会话时省略），切会话或标题变化按**新 surface** 处理。
+- `global`：贡献不依赖当前会话。宿主**不传** `conversationId` /
+  `conversationTitle`；切会话时 inputs 不变，`PluginSlotView` 不 reload、不
+  dispose、不显示 loading，controller、JS runtime 与定时器状态全部保留。它只在
+  定时刷新、`generated` 事件或 `cuplivo.ui.invalidate` 时重画。
+- scope 只影响会话槽位；非会话槽位（如 `selection.actions`）本来就不收会话键，
+  行为不变。
+
 ## 2. `render(slot, inputs)` 的 inputs
 
-有当前会话时：
+`conversation` 作用域的会话槽位，有当前会话时：
 
 ```json
 {"conversationId": "c-…", "conversationTitle": "周报草稿"}
@@ -50,12 +64,18 @@
 - inputs 只有这两个键。宿主不传消息正文、消息条数或用量；需要正文要另外拿
   `chat.read`，需要历史状态从自己的 `storage` / 宿主账本读。
 - 非会话槽位（如 `settings.section`）不附加这两个键。
+- `global` 作用域的会话槽位同样不附加这两个键：无论是否有当前会话，它收到的都是
+  `{}`（除非挂载点另有自己的 inputs）。
 
 ## 3. 什么时候重渲染
 
-- **切会话**：`ChatService.currentConversationId` 变化时，挂载点局部通知对应槽位；
-  inputs 变化被当作**新 surface**：旧 GenUI 树立即隐藏、旧 controller 释放、
-  迟到的旧响应按 epoch 丢弃；同一个 default runtime 仍在，不 `loadDocument`。
+- **切会话（`conversation` scope）**：`ChatService.currentConversationId` 变化时，
+  挂载点局部通知对应槽位；inputs 变化被当作**新 surface**：旧 GenUI 树立即隐藏、
+  旧 controller 释放、迟到的旧响应按 epoch 丢弃；同一个 default runtime 仍在，
+  不 `loadDocument`。
+- **切会话（`global` scope）**：inputs 不变，不 reload、不 dispose、不显示 loading；
+  controller 与页面状态跨会话保留。随后的定时刷新、`generated` 事件或显式
+  `cuplivo.ui.invalidate` 仍会重画它。
 - **同一会话的定时刷新、`generated` 事件、`cuplivo.ui.invalidate`**：保留当前
   controller 与输入状态（R2c carry），只重新问一次 `render()`。
 - **标题变化**：标题是 inputs 的一部分，变化同样按新 surface 处理。
@@ -101,6 +121,8 @@ await cuplivo.ui.invalidate('sidebar.footer');
 `footer` 能力在同意卡、`plugin_install` 审批卡与插件详情页都写明：插件可出现在左侧栏
 底部、输入框上方或下方，并收到**当前会话的 id 与标题**；不含消息正文。`chat.read`
 仍只由需要正文的插件单独申请。三处共用同一句 `pluginConsentFooter` 文案。
+这里的数据披露只适用于 `conversation` 作用域的会话槽位；声明 `global` 的贡献不接收
+`conversationId` / `conversationTitle`，也不会因切会话而重画。
 
 ## 6. 高度预算
 

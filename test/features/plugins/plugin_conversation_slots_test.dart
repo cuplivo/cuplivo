@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:Cuplivo/core/models/conversation.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_runtime_pool.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_summary.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_web_client.dart';
@@ -233,6 +234,72 @@ void main() {
     expect(engine.loads, 1);
     await client.dispose();
   });
+
+  testWidgets(
+    'a global slot ignores a conversation switch and keeps its surface',
+    (tester) async {
+      provider.installed = const <PluginSummary>[
+        PluginSummary(
+          id: 'cpl-slot',
+          name: 'Slot',
+          description: 'test',
+          installed: true,
+          enabled: true,
+          availableBuiltin: false,
+          capabilities: ['footer', 'storage'],
+          slots: ['sidebar.footer', 'composer.header', 'composer.footer'],
+          slotScopes: {'sidebar.footer': PluginSlotScope.global},
+        ),
+      ];
+      await tester.pumpWidget(
+        _app(provider, chat, const PluginFooterSlot(slot: 'sidebar.footer')),
+      );
+      await _settle(tester);
+      expect(find.text('tree no conversation'), findsOneWidget);
+      expect(
+        engine.scripts.last,
+        isNot(contains('conversationId')),
+        reason: 'a global slot never receives conversation inputs',
+      );
+      final rendersBefore = engine.scripts
+          .where((script) => script.contains('__cuplivo.render'))
+          .length;
+
+      chat.show('conv-b', 'Title B');
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        find.text('tree no conversation'),
+        findsOneWidget,
+        reason: 'the global tree is kept, not replaced by loading',
+      );
+      await _settle(tester);
+      expect(
+        engine.scripts
+            .where((script) => script.contains('__cuplivo.render'))
+            .length,
+        rendersBefore,
+        reason: 'a conversation switch must not render a global plugin again',
+      );
+      expect(find.text('tree no conversation'), findsOneWidget);
+      expect(engine.loads, 1);
+
+      // Generated/timer refreshes still redraw it, still without session data.
+      provider.bump();
+      await tester.pump();
+      await _settle(tester);
+      expect(
+        engine.scripts
+            .where((script) => script.contains('__cuplivo.render'))
+            .length,
+        rendersBefore + 1,
+      );
+      expect(engine.scripts.last, isNot(contains('conversationId')));
+      expect(engine.scripts.last, isNot(contains('conversationTitle')));
+      expect(find.text('tree no conversation'), findsOneWidget);
+      await client.dispose();
+    },
+  );
 
   testWidgets('a non-session slot never receives conversation keys', (
     tester,

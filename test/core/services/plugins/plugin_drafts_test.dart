@@ -5,6 +5,7 @@ import 'package:Cuplivo/core/database/app_database.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_catalog.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_drafts.dart';
 import 'package:Cuplivo/core/services/plugins/plugin_install_record.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:Cuplivo/core/services/recycle/recycle_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,7 @@ void main() {
       expect(manifest.has('footer'), isTrue);
       expect(manifest.has('storage'), isTrue);
       expect(manifest.slots.single.slot, 'sidebar.footer');
+      expect(manifest.slots.single.scope, PluginSlotScope.global);
     },
   );
 

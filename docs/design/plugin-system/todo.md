@@ -361,7 +361,7 @@
 | | |
 |---|---|
 | 状态 | 已完成（2026-12-18）：六个样例全部交付，各自由 `test/core/services/plugins/plugin_builtin_samples_test.dart` 守着 |
-| 下一步 | 无。版本清单：`cpl-hello 0.1.1`、`cpl-token-ratio 0.2.8`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.3.0` |
+| 下一步 | 无。版本清单：`cpl-hello 0.1.2`、`cpl-token-ratio 0.2.9`、`cpl-new-words 0.2.5`、`cpl-abyss 0.1.0`、`cpl-mini-phone 0.1.1`、`cpl-othello 0.3.0` |
 | 验收 | 六个都随包发布，装得上、打得开；`plugin_builtin_samples_test` 对每个样例的清单、入口、页面与两道资产清单都有断言 |
 | 出处 | `rounds/decisions.md` 轮 6b；`test/core/services/plugins/plugin_builtin_samples_test.dart` |
 

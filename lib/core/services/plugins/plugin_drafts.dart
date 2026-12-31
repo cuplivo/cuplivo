@@ -530,6 +530,10 @@ class PluginDrafts {
           'slots': [
             {
               'slot': PluginSlotNames.sidebarFooter,
+              // The starter shows a clock, so it is independent of the chat;
+              // delete this line or set "conversation" to receive the session
+              // inputs and redraw on a switch.
+              'scope': 'global',
               'refresh': {'visibleEverySec': 60},
             },
           ],

@@ -60,6 +60,15 @@ class _PluginFooterSlotState extends State<PluginFooterSlot> {
     if (ids == null || ids.isEmpty) return const SizedBox.shrink();
     final host = provider.client;
     if (host == null) return const SizedBox.shrink();
+    final baseInputs = widget.inputs;
+    final conversationInputs =
+        conversation != null &&
+            PluginSlotNames.sessionSlots.contains(widget.slot)
+        ? <String, Object?>{
+            'conversationId': conversation.id,
+            'conversationTitle': conversation.title,
+          }
+        : const <String, Object?>{};
     return Padding(
       padding: widget.padding,
       child: PluginSlotStrip(
@@ -70,13 +79,12 @@ class _PluginFooterSlotState extends State<PluginFooterSlot> {
         revisions: {
           for (final id in ids) id: provider.slotRevision(id, widget.slot),
         },
-        inputs: <String, Object?>{
-          ...widget.inputs,
-          if (conversation != null &&
-              PluginSlotNames.sessionSlots.contains(widget.slot)) ...{
-            'conversationId': conversation.id,
-            'conversationTitle': conversation.title,
-          },
+        inputs: baseInputs,
+        inputsByPlugin: <String, Map<String, Object?>>{
+          for (final id in ids)
+            id: provider.slotScopeFor(id, widget.slot) == PluginSlotScope.global
+                ? baseInputs
+                : <String, Object?>{...baseInputs, ...conversationInputs},
         },
         refreshSeconds: {
           for (final summary in provider.installed)

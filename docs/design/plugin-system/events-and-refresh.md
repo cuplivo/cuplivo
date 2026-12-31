@@ -65,6 +65,8 @@ await cuplivo.ui.invalidate("sidebar.footer")   // 只是标记，不触发渲�
 真正结束（成功或失败）后才 bump 全局 revision 并通知槽位。render 的 `ready`/`evaluate`
 有界超时，超时释放该页面的渲染计数并继续 flush 队列；每个插件的事件交付独立通知，
 一个卡死页面不会阻塞其它插件。
+`scope: "global"` 的会话槽位不因切会话重画（inputs 不变，不复用 conversation keys）；
+它仍由定时刷新、`generated` 事件与 `cuplivo.ui.invalidate` 驱动。
 
 这就是 DSH 那类"每个槽位各自轮询"的反面：**推、合并、按可见性裁剪**。
 

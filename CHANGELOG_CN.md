@@ -11,6 +11,7 @@
 ### 变更
 
 - **会话插件槽位**：插件可出现在 `sidebar.footer`、`composer.header`（输入框上方）与 `composer.footer`（输入框下方）；三个会话槽位要求 `footer` 能力，并会收到当前会话的 id 与标题（不含消息正文）。切会话立即作为新 surface 重渲染，同一会话的刷新保留插件局部 UI 状态
+- **插件槽位作用域**：槽位可声明 `"scope": "conversation"`（默认）或 `"global"`；global 贡献不接收会话 id 与标题，切会话时保留已渲染的 surface。内置用量与 hello 样例改为 global
 - **插件刷新时序**：回复结束的事件先送到 live 页面，再让槽位重渲染；内置用量样例不再重复计数
 
 ## [6.6.0] - 2026-12-29

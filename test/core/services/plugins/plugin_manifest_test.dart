@@ -454,6 +454,42 @@ void main() {
     }
   });
 
+  test('a slot scope defaults to conversation and accepts global', () {
+    final json = validJson()
+      ..['capabilities'] = ['panel', 'tools', 'storage', 'footer']
+      ..['contributes'] = {
+        'slots': [
+          {'slot': 'sidebar.footer'},
+          {'slot': 'composer.header', 'scope': 'global'},
+          {'slot': 'composer.footer', 'scope': 'conversation'},
+        ],
+      };
+    final manifest = PluginManifest.fromJson(json);
+    expect(manifest.slots[0].scope, PluginSlotScope.conversation);
+    expect(manifest.slots[1].scope, PluginSlotScope.global);
+    expect(manifest.slots[2].scope, PluginSlotScope.conversation);
+  });
+
+  test('an unknown slot scope is refused', () {
+    final json = validJson()
+      ..['capabilities'] = ['panel', 'tools', 'storage', 'footer']
+      ..['contributes'] = {
+        'slots': [
+          {'slot': 'sidebar.footer', 'scope': 'session'},
+        ],
+      };
+    expect(
+      () => PluginManifest.fromJson(json),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('unknown scope'),
+        ),
+      ),
+    );
+  });
+
   test('a UI locale tag finds the manifest entry', () {
     final manifest = PluginManifest.fromJson(validJson());
     expect(manifest.displayName('zh'), '用量计');

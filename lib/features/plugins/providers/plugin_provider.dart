@@ -167,6 +167,16 @@ class PluginProvider extends ChangeNotifier {
     return _generatedRevision + bumped;
   }
 
+  /// The manifest's scope for one plugin's contribution to [slot]. An
+  /// uninstalled/unknown plugin, or a slot without an explicit scope, is the
+  /// conversation-scoped default.
+  PluginSlotScope slotScopeFor(String pluginId, String slot) {
+    for (final summary in installed) {
+      if (summary.id == pluginId) return summary.slotScope(slot);
+    }
+    return PluginSlotScope.conversation;
+  }
+
   StreamSubscription<PluginUsageEvent>? _eventsSub;
 
   /// One ledger per plugin, kept for the process lifetime: `PluginDataStore`

@@ -151,17 +151,19 @@ void main() {
       );
     }
     expect(defaultPluginCreatorPrompt, contains('conversationId'));
+    expect(defaultPluginCreatorPrompt, contains('scope'));
+    expect(defaultPluginCreatorPrompt, contains('global'));
     expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.invalidate'));
     expect(defaultPluginCreatorPrompt, contains('cuplivo.ui.open_panel'));
     expect(defaultPluginCreatorPrompt, isNot(contains('chat.footer')));
   });
 
   test('the prompt stays within a footer-sized budget', () {
-    // 4 968 chars today: the lifecycle bullet (how a plugin ages, and what to
+    // 5 106 chars today: the lifecycle bullet (how a plugin ages, and what to
     // repair after an update) is part of the prompt, not a second block. The
     // ceiling is a guard against quietly growing this into the GenUI skill
-    // (~31 000 chars, seven times this), not a target to approach.
-    expect(defaultPluginCreatorPrompt.length, lessThan(5000));
+    // (~31 000 chars, six times this), not a target to approach.
+    expect(defaultPluginCreatorPrompt.length, lessThan(5300));
   });
 
   test('plugin_try offers exactly the three session slots', () {

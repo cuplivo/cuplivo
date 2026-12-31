@@ -21,6 +21,7 @@ class PluginSlotStrip extends StatelessWidget {
     this.revision = 0,
     this.revisions = const <String, int>{},
     this.inputs = const <String, Object?>{},
+    this.inputsByPlugin = const <String, Map<String, Object?>>{},
   });
 
   final PluginRenderer renderer;
@@ -42,6 +43,10 @@ class PluginSlotStrip extends StatelessWidget {
   /// What the host hands every contributor as `render(slot, inputs)`. For a
   /// session slot this carries the conversation currently on screen.
   final Map<String, Object?> inputs;
+
+  /// Per-plugin overrides of [inputs]. A conversation-scoped contribution gets
+  /// the conversation keys while a global one keeps [inputs] without them.
+  final Map<String, Map<String, Object?>> inputsByPlugin;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,7 @@ class PluginSlotStrip extends StatelessWidget {
           onAsk: onAsk,
           revision: revisions[pluginIds[index]] ?? revision,
           refreshSeconds: refreshSeconds[pluginIds[index]],
-          inputs: inputs,
+          inputs: inputsByPlugin[pluginIds[index]] ?? inputs,
         ),
       );
     }

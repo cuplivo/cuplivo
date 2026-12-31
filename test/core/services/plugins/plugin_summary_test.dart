@@ -40,7 +40,7 @@ void main() {
         'capabilities': ['footer', 'storage'],
         'contributes': {
           'slots': [
-            {'slot': 'sidebar.footer'},
+            {'slot': 'sidebar.footer', 'scope': 'global'},
           ],
         },
       }),
@@ -57,6 +57,8 @@ void main() {
     expect(summary.name, '你好');
     expect(summary.description, '最小的插件');
     expect(summary.slotCount, 1);
+    expect(summary.slotScope('sidebar.footer'), PluginSlotScope.global);
+    expect(summary.slotScope('composer.footer'), PluginSlotScope.conversation);
     expect(summary.iconPath, p.join(plugins.path, 'cpl-hello', 'icon.svg'));
     expect(summary.broken, isFalse);
   });

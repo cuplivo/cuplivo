@@ -140,4 +140,34 @@ void main() {
       expect(inputs['conversationTitle'], 'Title');
     }
   });
+
+  testWidgets('per-plugin inputs override only the named contributor', (
+    tester,
+  ) async {
+    final renderer = _TextRenderer();
+    await tester.pumpWidget(
+      wrap(
+        PluginSlotStrip(
+          renderer: renderer,
+          pluginIds: const ['cpl-global', 'cpl-conversation'],
+          inputs: const <String, Object?>{'shared': true},
+          inputsByPlugin: const <String, Map<String, Object?>>{
+            'cpl-conversation': <String, Object?>{
+              'shared': true,
+              'conversationId': 'conv-1',
+            },
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(renderer.received, hasLength(2));
+    expect(renderer.received[0], <String, Object?>{'shared': true});
+    expect(renderer.received[1], <String, Object?>{
+      'shared': true,
+      'conversationId': 'conv-1',
+    });
+  });
 }

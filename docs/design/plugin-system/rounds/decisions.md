@@ -53,6 +53,7 @@
 | I-1168 | 插件文件夹被删，同步为何不跟着删 | **B｜让「缺席」可读**：停掉行 digest 的抖动、两份清单一致才推进 checkpoint、`deleteBusinessRow` 补插件分支、blob 落地后重载页面 | `plugin_provider.dart`、`sync_engine.dart`、`main.dart` 的 reloader；`rounds/i1168-b-absence-readable.md` |
 | I-1172 | 改一个已安装插件从哪儿开始 | **A｜从已装副本起草**（`plugin_new {from}`）：改草稿不审批，`plugin_try` 试跑，一次 `plugin_install` 重设基线 | `plugin_drafts.dart` 的 `seedFromInstalled`；`creator-tools.md` §4；`rounds/i1172-a-redraft.md` |
 | #1187 | 会话槽位的命名、上下文与刷新 | **A｜侧栏底 + 输入框上/下**：三处会话槽位；`footer` 能力门；inputs 带当前会话 id/标题；切会话为新 surface；生成事件 evaluate 后才 bump；`cuplivo.ui.invalidate` 只标脏 | `chat-slots.md`；`rounds/i1187-conversation-slots.md`；`PluginSlotView/Strip/FooterSlot`；`PluginProvider/PluginWebClient`；ARB 文案 |
+| #1187-A | 槽位刷新作用域 | **A｜按作用域分流**（clarity-myazmt1d-17d97c）：`contributes.slots[].scope` 取 `"conversation"`（默认）或 `"global"`；global 不收会话 id/标题、切会话不重渲染/不 loading；内置用量与 hello 样例改 global | `plugin_manifest.dart`、`plugin_summary.dart`、`plugin_provider.dart`、`plugin_footer_slot.dart`/`plugin_slot_strip.dart`；`chat-slots.md`；`rounds/i1187-conversation-slots.md` |
 | Device-Name | 局域网配对里那台设备叫什么 | **A′｜本机取真名，hello 镜像给对端**（判 revise 后选定）：不做改名入口，对端名字用已有的重命名 | `sync_device_name.dart`、`sync_identity.dart` 的 heal、`sync_engine.dart` 的 `_refreshPeerName`；`design/device-name/` |
 | Sync-Provider | provider 行的冲突，以及「被拒也算收下」 | **待定**：普查后重开（把本机运行状态搬出这一行 vs 按字段三方合并），用户「之后再考虑」 | `design/sync-provider-merge/` 的 a/b/b2/b3/b4 |
 
@@ -935,3 +936,23 @@ prompt 同步三个会话槽位、inputs 与 invalidate；新增 `chat-slots.md`
 
 **不在本轮**：`conversation.changed` 事件、向 inputs 加消息条数/用量/正文、按会话建
 runtime、数据库 schema 或同步协议改动、右侧话题栏重复挂 footer。
+
+## #1187-A｜槽位作用域（2026-12-31，clarity-myazmt1d-17d97c，方案 A）
+
+**结论**：接受“按插件作用域分流”。`contributes.slots[]` 增加可选
+`"scope": "global" | "conversation"`，会话槽位缺省为 `conversation`，其他值在清单
+校验时拒绝。
+
+- `conversation`：依赖当前会话，收到 `{conversationId, conversationTitle}`（无会话
+  时省略）；切会话/标题变化是新 surface（旧树立即隐藏、controller 替换、迟到响应
+  丢弃）。
+- `global`：不依赖当前会话，不传 `conversationId/title`；切会话 inputs 不变，
+  `PluginSlotView` 不 reload、不 dispose、不显示 loading，controller / JS runtime /
+  定时器状态保留；只有定时、`generated` 事件或 `cuplivo.ui.invalidate` 才重画。
+- scope 经 `PluginSlotSpec` → `PluginSummary.slotScopes` → `PluginProvider.slotScopeFor`
+  到 `PluginFooterSlot` 的 per-plugin inputs（`PluginSlotStrip.inputsByPlugin`）。非会话
+  槽位（`selection.actions` 等）不受影响。
+- 内置样例 `cpl-hello` 0.1.2、`cpl-token-ratio` 0.2.9 的 `sidebar.footer` 声明
+  `"scope": "global"`；creator prompt / `plugin_try` / footer 草稿模板同步说明 scope。
+- 授权口径：`conversation` 槽位仍按 `pluginConsentFooter` 披露 id/title；`global`
+  不接收这些数据。本轮按用户指示不改 ARB 文案。

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
+import 'package:Cuplivo/core/services/plugins/plugin_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -46,7 +47,7 @@ void main() {
       'cpl-sidebar',
       {
         'slots': [
-          {'slot': 'sidebar.footer'},
+          {'slot': 'sidebar.footer', 'scope': 'global'},
         ],
       },
       ['footer', 'storage'],
@@ -85,5 +86,17 @@ void main() {
     expect(await provider.pluginsForSlot('selection.actions'), ['cpl-select']);
     expect(await provider.pluginsForSlot('composer.footer'), isEmpty);
     expect(await provider.pluginsForSlot('settings.section'), isEmpty);
+    expect(
+      provider.slotScopeFor('cpl-sidebar', 'sidebar.footer'),
+      PluginSlotScope.global,
+    );
+    expect(
+      provider.slotScopeFor('cpl-sidebar', 'composer.footer'),
+      PluginSlotScope.conversation,
+    );
+    expect(
+      provider.slotScopeFor('missing', 'sidebar.footer'),
+      PluginSlotScope.conversation,
+    );
   });
 }

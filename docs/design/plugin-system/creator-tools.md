@@ -84,6 +84,11 @@ plugin_write {"draftId":"d-4f2a9c1e","path":"main.js",
 返回 `ok · page loaded ui/index.html · 12 ms`——页面好不好看只能装完在面板里看，
 这一点在提示里也告诉模型。
 
+`plugin_try` 把你给的 `inputs` 原样传给 `render()`，不会自动补会话键。清单槽位里的
+`scope`（`conversation` 默认 / `global`）决定真实挂载时的行为：`conversation` 在
+有会话时注入 `conversationId`/`conversationTitle` 并在切会话时作为新 surface 重画；
+`global` 永不注入这两个键，切会话不重画、不 loading，状态跨会话保留。
+
 ### 1.4 `plugin_install`（装进 Cuplivo）
 
 | | |
@@ -172,7 +177,7 @@ plugin_try {"draftId":"d-4f2a9c1e","slot":"sidebar.footer"}
 `ContextSource` 加一个 `pluginCreator`，只在开关打开时出现。
 
 内容按「能做什么 + 一个能跑的例」组织，不抄整份 GenUI 协议（那是几份文档、上万字符的技能，
-模型读不完也用不上）。**实际英文提示 4 968 字符 / 663 词，按 4 字符/token 估 ≈ 1 240 tokens**，
+模型读不完也用不上）。**实际英文提示 5 106 字符 / 679 词，按 4 字符/token 估 ≈ 1 280 tokens**，
 比把 GenUI 技能整套塞进去小一个量级。`plugin_new(from:)` 那一段是新插件与「重开已装插件」共用
 的入口：草稿、`/plugins/<id>/` 与安装卡三者的关系都在这里说清。正文如下（`plugin_creator`
 标签是注入边界）：
@@ -196,11 +201,13 @@ declare only what you use.
 
 What works (no more):
 - Slots: "sidebar.footer", "composer.header" (above the input) and
-  "composer.footer" (below it). When a conversation is open a session slot calls
-  render(slot, {conversationId, conversationTitle}); with none open it omits both.
-  cuplivo.ui.invalidate(slot) marks a declared slot dirty (same plugin+slot at most
-  once per 2s); cuplivo.ui.open_panel() opens your page where the host offers an
-  opener (else it is refused with a readable error).
+  "composer.footer" (below it). Optional slot "scope" is "conversation" (default:
+  calls render(slot, {conversationId, conversationTitle}) when open, omits both
+  when not, and redraws on a switch) or "global" (no conversation keys, no
+  redraw/loading on a switch; keeps its state). cuplivo.ui.invalidate(slot) marks
+  a declared slot dirty (same plugin+slot at most once per 2s);
+  cuplivo.ui.open_panel() opens your page where the host offers an opener (else
+  it is refused with a readable error).
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
   llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,
@@ -220,7 +227,7 @@ plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",
  "description":"Today's tokens in one footer line","version":"0.1.0","runtime":"js",
  "entry":"main.js","capabilities":["footer","storage"],
- "contributes":{"slots":[{"slot":"sidebar.footer","refresh":{"visibleEverySec":60}}]}}
+ "contributes":{"slots":[{"slot":"sidebar.footer","scope":"global","refresh":{"visibleEverySec":60}}]}}
 Rules: id is lowercase words with dashes; description is one line under 80 characters; a page
 needs "ui":"ui/index.html" and exactly one of panel/workspace; llm needs
 "llm":{"roles":[{"id":"short","title":"Short answer"}]} plus the llm capability.

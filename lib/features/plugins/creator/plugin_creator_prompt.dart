@@ -13,7 +13,7 @@ import '../../../core/providers/settings_provider.dart';
 /// serve is listed under "Never use", because a model that is told it works
 /// writes it, the user installs it, and nothing happens.
 ///
-/// Budget, measured on the text below: 4 968 characters / 663 words ≈ 1 240
+/// Budget, measured on the text below: 5 106 characters / 679 words ≈ 1 280
 /// tokens. That is an order of magnitude below the GenUI skill, and deliberate:
 /// the protocol header, the expression grammar and the full component table are
 /// not needed to write one footer line, and pasting them would tax every
@@ -38,11 +38,13 @@ declare only what you use.
 
 What works (no more):
 - Slots: "sidebar.footer", "composer.header" (above the input) and
-  "composer.footer" (below it). When a conversation is open a session slot calls
-  render(slot, {conversationId, conversationTitle}); with none open it omits both.
-  cuplivo.ui.invalidate(slot) marks a declared slot dirty (same plugin+slot at most
-  once per 2s); cuplivo.ui.open_panel() opens your page where the host offers an
-  opener (else it is refused with a readable error).
+  "composer.footer" (below it). Optional slot "scope" is "conversation" (default:
+  calls render(slot, {conversationId, conversationTitle}) when open, omits both
+  when not, and redraws on a switch) or "global" (no conversation keys, no
+  redraw/loading on a switch; keeps its state). cuplivo.ui.invalidate(slot) marks
+  a declared slot dirty (same plugin+slot at most once per 2s);
+  cuplivo.ui.open_panel() opens your page where the host offers an opener (else
+  it is refused with a readable error).
 - Page: ui/index.html + "panel" or "workspace" (full window).
 - Calls: cuplivo.log, clock, context, store(get|set|delete|list,key,value); after install
   llm.generate, theme.apply, tool.reply. context() is read-only {conversationId,
@@ -62,7 +64,7 @@ plugin.json (minimum):
 {"schema":1,"id":"daily-tokens","name":"Daily tokens",
  "description":"Today's tokens in one footer line","version":"0.1.0","runtime":"js",
  "entry":"main.js","capabilities":["footer","storage"],
- "contributes":{"slots":[{"slot":"sidebar.footer","refresh":{"visibleEverySec":60}}]}}
+ "contributes":{"slots":[{"slot":"sidebar.footer","scope":"global","refresh":{"visibleEverySec":60}}]}}
 Rules: id is lowercase words with dashes; description is one line under 80 characters; a page
 needs "ui":"ui/index.html" and exactly one of panel/workspace; llm needs
 "llm":{"roles":[{"id":"short","title":"Short answer"}]} plus the llm capability.

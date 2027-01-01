@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -75,8 +76,7 @@ void main() {
 
     test('rejects frames exceeding kSyncMaxBodyBytes', () {
       expect(SyncFrame.maxBytes, kSyncMaxBodyBytes + 7);
-      final oversized = Uint8List(SyncFrame.maxBytes + 1);
-      oversized[0] = SyncOperation.hello.index;
+      final oversized = _OversizedFrame(SyncFrame.maxBytes + 1);
       expect(() => SyncFrame.decode(oversized), throwsFormatException);
     });
   });
@@ -186,4 +186,23 @@ void main() {
       await expectLater(pending, throwsA(isA<SocketException>()));
     });
   });
+}
+
+class _OversizedFrame extends ListBase<int> {
+  _OversizedFrame(this._length);
+
+  final int _length;
+
+  @override
+  int get length => _length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('fixed length');
+
+  @override
+  int operator [](int index) => index == 0 ? SyncOperation.hello.index : 0;
+
+  @override
+  void operator []=(int index, int value) =>
+      throw UnsupportedError('read-only');
 }

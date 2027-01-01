@@ -1380,6 +1380,7 @@ class _HomePageState extends State<HomePage>
         return;
       }
     }
+    _openChatSurface();
     await _controller.openOwner(owner);
   }
 

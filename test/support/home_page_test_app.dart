@@ -83,6 +83,7 @@ Future<SettingsProvider> pumpHomePage(
   WidgetTester tester, {
   required Widget home,
   required Future<void> Function(ChatService chat, String? assistantId) seed,
+  Future<void> Function(AssistantProvider assistants)? seedAssistants,
   bool withCreation = false,
   PluginProvider? plugins,
   List<NavigatorObserver> navigatorObservers = const <NavigatorObserver>[],
@@ -106,6 +107,9 @@ Future<SettingsProvider> pumpHomePage(
     chat = ChatService(
       existingRepository: ChatDatabaseRepository(harness.database),
     );
+    // Assistants are seeded before the page mounts: adding one to the provider
+    // after mount hangs.
+    await seedAssistants?.call(assistants);
     await seed(chat, assistants.currentAssistantId);
     if (withCreation) {
       runner = MediaGenerationRunner(

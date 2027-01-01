@@ -1,3 +1,5 @@
+import 'package:Cuplivo/core/models/chat_owner.dart';
+import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/desktop/hotkeys/chat_action_bus.dart';
 import 'package:Cuplivo/features/home/pages/home_mobile_layout.dart';
 import 'package:Cuplivo/features/home/pages/home_page.dart';
@@ -276,5 +278,65 @@ void main() {
       TargetPlatform.iOS,
       TargetPlatform.android,
     }),
+  );
+
+  testWidgets(
+    'opening a local assistant from Create returns to the chat surface',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late String freshAssistantId;
+      late ChatService chat;
+      await pumpHomePage(
+        tester,
+        home: const HomePage(),
+        withCreation: true,
+        seedAssistants: (assistants) async {
+          await assistants.addAssistant(name: 'Default');
+          freshAssistantId = await assistants.addAssistant(name: 'Fresh');
+        },
+        seed: (service, assistantId) async {
+          chat = service;
+          final conversation = await chat.createConversation(
+            title: 'Existing conversation',
+            assistantId: assistantId,
+          );
+          await chat.addMessage(
+            conversationId: conversation.id,
+            role: 'user',
+            content: 'Existing message',
+          );
+        },
+      );
+
+      HomeMobileScaffold home() =>
+          tester.widget<HomeMobileScaffold>(find.byType(HomeMobileScaffold));
+      SideDrawer drawer() => tester.widget<SideDrawer>(find.byType(SideDrawer));
+
+      home().onToggleDrawer();
+      await tester.pumpAndSettle();
+      drawer().onOpenCreation!();
+      await tester.pumpAndSettle();
+      expect(find.byType(MediaCreationPage), findsOneWidget);
+      final previousId = home().conversationId!;
+
+      // Fresh has no conversation yet, so this owner tap takes openOwner's
+      // new-conversation branch.
+      await finishHomeIo(
+        tester,
+        Future<void>.sync(
+          () => drawer().onOpenOwner!(ChatOwner.assistant(freshAssistantId)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MediaCreationPage), findsNothing);
+      expect(find.byType(MessageListView), findsOneWidget);
+      final openedId = home().conversationId!;
+      expect(openedId, isNot(previousId));
+      expect(chat.getConversation(openedId)?.assistantId, freshAssistantId);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 }

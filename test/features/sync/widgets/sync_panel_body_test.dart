@@ -14,6 +14,7 @@ import 'package:Cuplivo/core/providers/sync_provider.dart';
 import 'package:Cuplivo/core/services/business_state_reloader.dart';
 import 'package:Cuplivo/core/services/chat/chat_service.dart';
 import 'package:Cuplivo/core/services/sync/sync_device_name.dart';
+import 'package:Cuplivo/core/services/sync/workspace_content_index.dart';
 import 'package:Cuplivo/features/sync/widgets/sync_panel_body.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:Cuplivo/shared/utils/format_bytes.dart';
@@ -21,6 +22,7 @@ import 'package:Cuplivo/shared/widgets/ios_switch.dart';
 import 'package:Cuplivo/shared/widgets/tip_icon.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -466,6 +468,163 @@ void main() {
     await tester.pump();
     expect(provider.workspaceToggles, [(offId, true)]);
   });
+
+  testWidgets(
+    'workspace case conflict and unreadable rows open detailed dialogs with copy',
+    (tester) async {
+      final (:provider, :app) = await _harness(tester);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      String? copied;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String?;
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      provider.workspaceSummaries = const [
+        SyncWorkspaceSummary(
+          id: 'ws-sync',
+          name: 'healthy',
+          fileCount: 3,
+          totalBytes: 1024,
+          truncated: false,
+          enabled: true,
+        ),
+        SyncWorkspaceSummary(
+          id: 'ws-case',
+          name: 'Default',
+          fileCount: 604,
+          totalBytes: 143455518,
+          truncated: false,
+          enabled: true,
+          caseCollisionCount: 3,
+          issues: [
+            WorkspaceContentIssue(
+              kind: WorkspaceContentIssueKind.caseCollision,
+              path: 'bank/c001.md',
+              otherPath: 'Bank/C001.md',
+            ),
+          ],
+        ),
+        SyncWorkspaceSummary(
+          id: 'ws-locked',
+          name: 'locked',
+          fileCount: 12,
+          totalBytes: 4096,
+          truncated: false,
+          unreadable: true,
+          readErrorCount: 1,
+          enabled: true,
+          issues: [
+            WorkspaceContentIssue(
+              kind: WorkspaceContentIssueKind.directoryUnreadable,
+              path: 'private',
+              detail: 'Directory listing failed: Permission denied (13)',
+            ),
+          ],
+        ),
+        SyncWorkspaceSummary(
+          id: 'ws-mixed',
+          name: 'mixed',
+          fileCount: 5,
+          totalBytes: 2048,
+          truncated: false,
+          unreadable: true,
+          readErrorCount: 1,
+          caseCollisionCount: 1,
+          enabled: true,
+          issues: [
+            WorkspaceContentIssue(
+              kind: WorkspaceContentIssueKind.caseCollision,
+              path: 'a.md',
+              otherPath: 'A.md',
+            ),
+            WorkspaceContentIssue(
+              kind: WorkspaceContentIssueKind.fileUnreadable,
+              path: 'sub/b.md',
+              detail: 'stat failed',
+            ),
+          ],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        app(Scaffold(body: SingleChildScrollView(child: SyncPanelBody()))),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.lanSyncWorkspaceSyncing(1)), findsOneWidget);
+      expect(
+        find.text(l10n.lanSyncWorkspaceStatusCaseConflict),
+        findsOneWidget,
+      );
+      // Both locked and mixed carry read errors.
+      expect(
+        find.text(l10n.lanSyncWorkspaceStatusUnreadable),
+        findsNWidgets(2),
+      );
+
+      // Tapping a healthy row does not open a dialog.
+      await tester.tap(find.text('healthy'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+
+      // Tapping the case-conflict row explains the collision and copies details.
+      await tester.tap(find.text('Default'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text(l10n.lanSyncWorkspaceIssueCaseConflictBody),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('"Bank/C001.md" ↔ "bank/c001.md"'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.lanSyncWorkspaceIssueMore(2)),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.lanSyncWorkspaceIssueCopyDetails));
+      await tester.pumpAndSettle();
+      expect(copied, contains('"Bank/C001.md" ↔ "bank/c001.md"'));
+      expect(copied, contains(l10n.lanSyncWorkspaceIssueMore(2)));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      // Tapping the unreadable row shows the unreadable explanation and OS detail.
+      await tester.tap(find.text('locked'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.lanSyncWorkspaceIssueUnreadableBody),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'private (Directory listing failed: Permission denied (13))',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      // Tapping the mixed row shows the mixed explanation and both entries.
+      await tester.tap(find.text('mixed'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.lanSyncWorkspaceIssueMixedBody), findsOneWidget);
+      expect(find.textContaining('"A.md" ↔ "a.md"'), findsOneWidget);
+      expect(find.textContaining('sub/b.md (stat failed)'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('a device with no managed workspace shows no section at all', (
     tester,

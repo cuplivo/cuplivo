@@ -28,6 +28,7 @@ import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
 import '../services/sync/sync_file_plane.dart';
 import '../services/sync/sync_file_root_sources.dart';
+import '../services/sync/workspace_content_index.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `busy`, `unreachable`,
@@ -157,6 +158,9 @@ class SyncWorkspaceSummary {
     required this.truncated,
     required this.enabled,
     this.unreadable = false,
+    this.issues = const [],
+    this.caseCollisionCount = 0,
+    this.readErrorCount = 0,
   });
 
   final String id;
@@ -177,13 +181,35 @@ class SyncWorkspaceSummary {
   /// them (see `WorkspaceContentIndex.incomplete`).
   final bool unreadable;
 
+  /// Concrete read errors and case-folding collisions captured during the walk.
+  final List<WorkspaceContentIssue> issues;
+
+  /// Total case-folding path collisions found during the walk.
+  final int caseCollisionCount;
+
+  /// Total root/directory/file read failures found during the walk.
+  final int readErrorCount;
+
+  /// Whether at least one case-folding path collision paused this workspace.
+  bool get hasCaseConflict => caseCollisionCount > 0;
+
+  /// Whether this workspace has any diagnostic issue pausing content sync.
+  bool get hasIssues => unreadable || hasCaseConflict;
+
+  /// How many issues were omitted beyond the retained [issues] cap.
+  int get omittedIssueCount {
+    final total = caseCollisionCount + readErrorCount;
+    final omitted = total - issues.length;
+    return omitted > 0 ? omitted : 0;
+  }
+
   /// The device-local switch. Off means this device neither uploads nor
   /// downloads this workspace's files; its record still syncs, because a row
   /// this device stopped publishing would be read by the peer as a deletion.
   final bool enabled;
 
   /// Whether the section counts this workspace as one that is syncing content.
-  bool get syncing => enabled && !truncated && !unreadable;
+  bool get syncing => enabled && !truncated && !hasIssues;
 
   SyncWorkspaceSummary copyWith({bool? enabled}) => SyncWorkspaceSummary(
     id: id,
@@ -192,6 +218,9 @@ class SyncWorkspaceSummary {
     totalBytes: totalBytes,
     truncated: truncated,
     unreadable: unreadable,
+    issues: issues,
+    caseCollisionCount: caseCollisionCount,
+    readErrorCount: readErrorCount,
     enabled: enabled ?? this.enabled,
   );
 }
@@ -1686,7 +1715,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             fileCount: snapshot.index.files.length,
             totalBytes: snapshot.index.totalBytes,
             truncated: snapshot.index.truncated,
-            unreadable: snapshot.index.incomplete,
+            unreadable: snapshot.index.hasReadError,
+            issues: snapshot.index.issues,
+            caseCollisionCount: snapshot.index.caseCollisionCount,
+            readErrorCount: snapshot.index.readErrorCount,
             enabled: snapshot.enabled,
           ),
       ];

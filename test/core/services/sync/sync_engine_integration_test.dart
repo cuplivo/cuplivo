@@ -2667,6 +2667,24 @@ void main() {
     );
   });
 
+  test('disconnect releases the responder before the next session', () async {
+    final (a, b) = await pair();
+    final peer = await a.peer(b);
+    final session = a.engine.client.openSession(peer);
+    addTearDown(session.close);
+    final hello = await session.hello(a.hello());
+    expect(hello.hello, isNotNull);
+    expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+    session.close();
+    await _waitUntil(
+      () async => !b.engine.hasResponderSession(a.identity.deviceId),
+      what: 'the closed socket released its responder session',
+    );
+    expect(b.engine.sessionProgress, isEmpty);
+    final next = await a.engine.syncWithPeer(peer);
+    expect(next.success, isTrue, reason: next.summary);
+  });
+
   test('a request against a peer that stops answering times out', () async {
     // Trigger (a) of the review: a peer that completes the handshake and then
     // stalls must not leave the caller's await pending forever — the provider's
@@ -6119,14 +6137,12 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
 
-      // The shipped predecessor, not a made-up number: a 16 build speaks the
-      // file plane but its provider rows carry none of the v1.3.11 routing
-      // fields (`balanceMode`, `keyGroups`, `apiProtocol`, `keyGroupId`, pricing
-      // `schedule`), so each side would silently drop the other's routing while
-      // both cards claimed success.
+      // The shipped predecessor, not a made-up number: a 17 build carries
+      // v1.3.11 routing fields but speaks HTTP `/sync/hello` and
+      // `/sync/subtrees` instead of the v18 WebSocket session.
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
-        b.hello(protocolVersion: 16),
+        b.hello(protocolVersion: 17),
         admission: a.gate(),
       );
       expect(predecessor, isA<SyncHelloRefusal>());

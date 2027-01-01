@@ -6,6 +6,7 @@ import 'package:Cuplivo/core/services/sync/sync_client.dart';
 import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_socket.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -363,7 +364,7 @@ void main() {
       );
     });
 
-    test('the hello body is the gzipped SyncHello JSON', () async {
+    test('hello is the first binary WebSocket message', () async {
       responder.handler = (_) async => (
         status: HttpStatus.ok,
         body: _helloBody(deviceId: testDeviceId(2), name: 'the peer'),
@@ -383,9 +384,27 @@ void main() {
       await session.hello(mine);
 
       final request = responder.requests.single;
-      expect(request.method, 'POST');
-      expect(request.path, '/sync/hello');
+      expect(request.method, 'GET');
+      expect(request.path, SyncFrame.path);
       expect(request.body, mine.toJson());
+    });
+
+    test('an incompatible reply cannot start a session', () async {
+      responder.handler = (_) async => (
+        status: HttpStatus.ok,
+        body: _helloBody(deviceId: peer.deviceId, name: 'peer')
+          ..['protocolVersion'] = kSyncProtocolVersion + 1,
+      );
+      final session = newClient().openSession(peer);
+      addTearDown(session.close);
+      final outcome = await session.hello(
+        SyncHello.fromJson(
+          _helloBody(deviceId: identity.deviceId, name: 'this device'),
+        ),
+      );
+      expect(responder.requests, hasLength(1));
+      expect(outcome.refusal?.reason, SyncRefusalReason.protocolUnknown);
+      expect(outcome.hello, isNull);
     });
 
     test('a hello refusal comes back as a refusal, not a failure', () async {
@@ -433,6 +452,48 @@ void main() {
       );
 
       expect(outcome.refusal?.reason, SyncRefusalReason.notPaired);
+    });
+
+    test('a 405 upgrade refusal comes back as protocolUnknown', () async {
+      responder.refuseUpgradeStatus = HttpStatus.methodNotAllowed;
+      final session = newClient().openSession(peer);
+      addTearDown(session.close);
+
+      final outcome = await session.hello(
+        SyncHello(
+          protocolVersion: kSyncProtocolVersion,
+          schemaVersion: 5,
+          deviceId: identity.deviceId,
+          deviceName: identity.name,
+          platform: 'test',
+          manifest: const SyncManifest({}),
+        ),
+      );
+
+      expect(outcome.hello, isNull);
+      expect(outcome.refusal?.reason, SyncRefusalReason.protocolUnknown);
+    });
+
+    test('hello after close throws without dialing the transport', () async {
+      final session = newClient().openSession(peer);
+      final before = transport.dialCount;
+      session.close();
+
+      await expectLater(
+        session.hello(
+          SyncHello(
+            protocolVersion: kSyncProtocolVersion,
+            schemaVersion: 5,
+            deviceId: identity.deviceId,
+            deviceName: identity.name,
+            platform: 'test',
+            manifest: const SyncManifest({}),
+          ),
+        ),
+        throwsA(isA<SocketException>()),
+      );
+      expect(transport.dialCount, before);
+      expect(responder.requests, isEmpty);
     });
 
     test(
@@ -571,6 +632,10 @@ class _FakeResponder {
   Future<({int status, Object? body})> Function(_RecordedRequest request)?
   handler;
 
+  /// When set, refuses WebSocket upgrade requests with this HTTP status before
+  /// upgrading (models a pre-v18 HTTP-only listener).
+  int? refuseUpgradeStatus;
+
   int get port => _server!.port;
 
   Future<void> start() async {
@@ -578,6 +643,36 @@ class _FakeResponder {
     _server = server;
     unawaited(() async {
       await for (final request in server) {
+        if (WebSocketTransformer.isUpgradeRequest(request)) {
+          final refuseStatus = refuseUpgradeStatus;
+          if (refuseStatus != null) {
+            request.response.statusCode = refuseStatus;
+            request.response.contentLength = 0;
+            await request.response.close();
+            continue;
+          }
+          final socket = await WebSocketTransformer.upgrade(request);
+          await for (final message in socket) {
+            final frame = SyncFrame.decode(message);
+            final recorded = _RecordedRequest(
+              method: request.method,
+              path: request.uri.path,
+              headers: _headersOf(request.headers),
+              body: frame.body,
+            );
+            requests.add(recorded);
+            final answer = await handler!(recorded);
+            socket.add(
+              frame
+                  .reply(
+                    answer.status,
+                    (answer.body as Map<String, dynamic>?) ?? {},
+                  )
+                  .encode(),
+            );
+          }
+          continue;
+        }
         final body = await _readJsonBody(request);
         final recorded = _RecordedRequest(
           method: request.method,

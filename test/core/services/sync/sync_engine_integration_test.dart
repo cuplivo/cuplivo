@@ -639,6 +639,9 @@ class _LoopbackTransport implements SyncTransport {
   /// (direct, 7 ms) for one no test armed.
   final Map<String, SyncTunnelPath> paths = <String, SyncTunnelPath>{};
 
+  /// The address text of every client created via [httpClientFor], in order.
+  final List<String> openedClients = <String>[];
+
   /// The address text of every dial, in order. A tailcat peer has one route, so
   /// more than one address here is the "tried another candidate" defect.
   final List<String> dialedAddresses = <String>[];
@@ -649,6 +652,7 @@ class _LoopbackTransport implements SyncTransport {
 
   @override
   HttpClient httpClientFor(String address) {
+    openedClients.add(address);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
       // The tunnel is the route: a surrogate host must never be resolved
@@ -7595,16 +7599,27 @@ void main() {
       });
 
       final address = (await b.peer(a)).address;
-      final before = _tunnel.dialedAddresses.length;
+      final clientsBefore = _tunnel.openedClients.length;
+      final urisBefore = _tunnel.dialed.length;
       final report = await a.engine.syncWithPeer(await a.peer(b));
 
       expect(report.success, isTrue, reason: report.summary);
       expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'made');
       expect(await b.pluginFile('cpl-pull', 'main.lua'), 'return {}');
       expect(report.sessionFilesPushed, 0);
-      expect(_tunnel.dialedAddresses.skip(before).where((a) => a == address), [
-        address,
-      ]);
+      // One shared reverse client and one ping probe across both file roots;
+      // HttpClient may still open parallel sockets for concurrent file pulls
+      // inside cpl-pull (kMaxFileTransfersInFlight).
+      expect(
+        _tunnel.openedClients.skip(clientsBefore).where((a) => a == address),
+        [address],
+      );
+      expect(
+        _tunnel.dialed
+            .skip(urisBefore)
+            .where((u) => u.path == SyncServer.pingPath),
+        hasLength(1),
+      );
     },
   );
 

@@ -46,11 +46,12 @@ master 重跑闸口，要么至少在合并后确认 CI 与 changelog 的落点�
 
 ## 2. 协议与不变量（重放时定下的，别再动）
 
-- **`kSyncProtocolVersion = 17`**。13 是 master 的 LAN 双栈，14 是 master 的会话输出
+- **`kSyncProtocolVersion = 18`**。13 是 master 的 LAN 双栈，14 是 master 的会话输出
   （`sessionFiles`、`/sync/file` 带 `kind` [#1160]），15 在 14 的基础上增加「插件目录 blob +
   `pluginHashes`」，16 把它们移到文件面（`pluginFiles`、`plugin-folder` 根），17 携带
   routed models 与 key groups（provider 行的 `balanceMode`、`keyGroups`，model override 的
-  `apiProtocol`、`keyGroupId`，pricing 的 `schedule`）。每件事不同，故不共用一个版本号。
+  `apiProtocol`、`keyGroupId`，pricing 的 `schedule`），18 把 hello / push / fetch 迁到带序号的
+  WebSocket 会话。每件事不同，故不共用一个版本号。
   hello 处理器拒绝其它值，**两端都升，否则不同步**（一个 14 的对端会被拒，而不是半说半不说）。
   断言在 `test/core/services/sync/sync_models_test.dart`、`sync_merge_test.dart`。
 - schema 仍是 **9**，没有新表/新列/新索引：插件是 `extension_entity_rows` /

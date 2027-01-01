@@ -297,14 +297,18 @@ class SyncClientSession {
   /// answer says nothing about the peer. It is reported as its own code so the
   /// caller keeps whatever it already knew instead of painting the peer
   /// offline.
-  Future<void> ping() async {
+  // Include the lazy tunnel dial and body drain in one budget. Both callers
+  // discard the client on timeout, including a dial still in flight.
+  Future<void> ping() => _ping().timeout(pingDeadline);
+
+  Future<void> _ping() async {
     final request = await _client.postUrl(
       Uri.parse('$_baseUrl${SyncServer.pingPath}'),
     );
     _authenticate(request);
     request.contentLength = 0;
-    final response = await request.close().timeout(pingDeadline);
-    await response.drain<void>().timeout(pingDeadline);
+    final response = await request.close();
+    await response.drain<void>();
     switch (response.statusCode) {
       case HttpStatus.noContent:
         return;

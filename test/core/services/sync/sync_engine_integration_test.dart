@@ -7513,6 +7513,85 @@ void main() {
 
   // ---- the blob a peer cannot fetch is pushed to it ----
 
+  test('two image pages share a single reverse dial', () async {
+    final (a, b) = await pair();
+    for (final id in ['first', 'second']) {
+      await _writeBlob(a, 'images/$id.png', id);
+      await _seedConversationWithImage(
+        a,
+        id: id,
+        uri: 'kelivo-file:///images/$id.png',
+      );
+    }
+    final address = (await b.peer(a)).address;
+    final before = _tunnel.dialedAddresses.length;
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+
+    expect(report.success, isTrue, reason: report.summary);
+    for (final id in ['first', 'second']) {
+      expect(await File('${b.dir.path}/images/$id.png').readAsString(), id);
+    }
+    expect(_tunnel.dialedAddresses.skip(before).where((a) => a == address), [
+      address,
+    ]);
+  });
+
+  test(
+    'a settled sync with a shared workspace opens no reverse dial',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(a, id: 'w1', kind: 'managed');
+      await a.putWorkspaceFile('w1', 'src/a.dart', 'aaa', mtimeMs: 1000000);
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      expect(await b.workspaceFileContent('w1', 'src/a.dart'), 'aaa');
+
+      final address = (await b.peer(a)).address;
+      final before = _tunnel.dialedAddresses.length;
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.success, isTrue, reason: settled.summary);
+      expect(
+        _tunnel.dialedAddresses.skip(before).where((a) => a == address),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'session outputs and plugin folders pull over one shared reverse dial',
+    () async {
+      final (a, b) = await pair();
+      await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+      await a.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+      await a.putPlugin('cpl-pull', {
+        'plugin.json': jsonEncode({
+          'schema': 1,
+          'id': 'cpl-pull',
+          'name': {'zh': '拉取', 'en': 'Pull'},
+          'description': {'zh': '反向拉取', 'en': 'Pulled'},
+          'version': '0.1.0',
+          'api': 1,
+          'runtime': 'lua',
+          'entry': 'main.lua',
+          'capabilities': ['storage'],
+        }),
+        'main.lua': 'return {}',
+      });
+
+      final address = (await b.peer(a)).address;
+      final before = _tunnel.dialedAddresses.length;
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'made');
+      expect(await b.pluginFile('cpl-pull', 'main.lua'), 'return {}');
+      expect(report.sessionFilesPushed, 0);
+      expect(_tunnel.dialedAddresses.skip(before).where((a) => a == address), [
+        address,
+      ]);
+    },
+  );
+
   test(
     'a peer that cannot be dialled back has its image pushed to the responder',
     () async {

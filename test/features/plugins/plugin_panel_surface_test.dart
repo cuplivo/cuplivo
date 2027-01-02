@@ -21,16 +21,30 @@ import 'package:Cuplivo/features/plugins/pages/plugin_panel_page.dart';
 import 'package:Cuplivo/features/plugins/providers/plugin_provider.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_pages.dart';
 import 'package:Cuplivo/features/plugins/services/plugin_wait_call.dart';
+import 'package:Cuplivo/features/plugins/widgets/plugin_page_view.dart';
 import 'package:Cuplivo/features/plugins/widgets/plugin_tool_page_opener.dart';
 import 'package:Cuplivo/features/home/services/tool_approval_service.dart';
 import 'package:Cuplivo/features/home/services/tool_handler_service.dart';
 import 'package:Cuplivo/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../support/business_test_harness.dart';
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  required String reason,
+}) async {
+  for (var frame = 0; frame < 200; frame++) {
+    if (condition()) return;
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  fail('timed out waiting for $reason');
+}
 
 /// The page is the plugin's own document given a box — never a second one.
 ///
@@ -75,6 +89,8 @@ void main() {
   testWidgets('a panel tells the provider how long its page is on screen', (
     tester,
   ) async {
+    final factory = _FakeEngineFactory();
+    PluginPageEngines.instance.debugCreateEngine = factory.create;
     final events = <String>[];
     PluginPageEngines.instance.onVisibilityChanged = (page, open) =>
         events.add('${page.id}:${open ? 'open' : 'close'}');
@@ -90,10 +106,13 @@ void main() {
         ),
       ),
     );
-    // One frame for the post-frame prepare, one for the view it builds.
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () =>
+          factory.engines.length == 1 &&
+          find.text('engine-view').evaluate().isNotEmpty,
+      reason: 'the mounted page',
+    );
 
     expect(events, ['plugin:cpl-panel:default:open']);
     expect(PluginPageEngines.instance.isClaimed(key), isTrue);
@@ -367,10 +386,9 @@ void main() {
   testWidgets('an engine disposed under its page rebuilds once, then breaks', (
     tester,
   ) async {
+    final factory = _FakeEngineFactory();
+    PluginPageEngines.instance.debugCreateEngine = factory.create;
     var prepares = 0;
-    final engine = _FakeEngine();
-    PluginPageEngines.instance.debugCreateEngine = (page, onTerminated) async =>
-        engine;
 
     await tester.pumpWidget(
       app(
@@ -387,24 +405,465 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () =>
+          factory.engines.length == 1 &&
+          find.text('engine-view').evaluate().isNotEmpty,
+      reason: 'the first page',
+    );
     expect(prepares, 1);
     expect(find.text('engine-view'), findsOneWidget);
 
     // `PluginPages.release` -> `unmount` while the surface is still mounted.
     PluginPageEngines.instance.unmount(key);
-    await tester.pump();
-    await tester.pump();
+    // The view burns its one retry, then the panel spends its one automatic
+    // rebuild; both prepares fail, so the panel shows the terminal label.
+    await _pumpUntil(
+      tester,
+      () => prepares == 3,
+      reason: 'the automatic rebuild',
+    );
     await tester.pump();
 
-    expect(prepares, 2, reason: 'one remount attempt');
+    expect(prepares, 3, reason: 'one view retry and one panel retry');
     expect(find.text('engine-view'), findsNothing, reason: 'not a dead view');
     final l10n = AppLocalizations.of(
       tester.element(find.byType(PluginPanelPage)),
     )!;
     expect(find.text(l10n.pluginStateBroken), findsOneWidget);
+    final broken = tester.widget<Text>(find.text(l10n.pluginStateBroken));
+    expect(
+      broken.style?.fontWeight,
+      FontWeight.w700,
+      reason: 'the panel failure uses the same bold label',
+    );
+  });
+
+  testWidgets(
+    'the title bar keeps the standard refresh action in every state',
+    (tester) async {
+      final gate = Completer<bool>();
+      var prepares = 0;
+      await tester.pumpWidget(
+        app(
+          PluginPanelPage(
+            pluginId: 'cpl-panel',
+            title: 'Panel',
+            owner: PluginPageOwner.settingsPanel,
+            onClose: () {},
+            prepare: () {
+              prepares++;
+              return gate.future;
+            },
+          ),
+        ),
+      );
+      // The post-frame start schedules its own rebuild with the button busy.
+      await tester.pump();
+      await tester.pump();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(PluginPanelPage)),
+      )!;
+      final buttonFinder = find.widgetWithIcon(
+        IconButton,
+        LucideIcons.rotateCw,
+      );
+      expect(buttonFinder, findsOneWidget);
+      expect(find.byTooltip(l10n.browserReload), findsOneWidget);
+      final loadingButton = tester.widget<IconButton>(buttonFinder);
+      expect(loadingButton.tooltip, l10n.browserReload);
+      expect(
+        (loadingButton.icon as Icon).color,
+        isNull,
+        reason: 'the icon keeps the AppBar foreground colour',
+      );
+      expect(
+        loadingButton.onPressed,
+        isNull,
+        reason: 'the action is disabled while a load is in flight',
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text(l10n.pluginStateBroken), findsNothing);
+
+      gate.complete(false);
+      await _pumpUntil(
+        tester,
+        () =>
+            prepares == 2 &&
+            find.text(l10n.pluginStateBroken).evaluate().isNotEmpty,
+        reason: 'the failed automatic retry',
+      );
+      await tester.pump();
+      expect(buttonFinder, findsOneWidget);
+      expect(find.byTooltip(l10n.browserReload), findsOneWidget);
+      final failedButton = tester.widget<IconButton>(buttonFinder);
+      expect(failedButton.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'refresh removes the old view and reloads through the ownership path once',
+    (tester) async {
+      final factory = _FakeEngineFactory();
+      PluginPageEngines.instance.debugCreateEngine = factory.create;
+      var cancels = 0;
+      var unmounts = 0;
+      var stops = 0;
+      PluginPages.instance.bind(
+        cancelWaits: (page, reason) {
+          if (page == key) cancels++;
+        },
+        unmount: (page) {
+          if (page == key) unmounts++;
+          PluginPageEngines.instance.unmount(page);
+        },
+        stop: (page) async {
+          if (page == key) stops++;
+        },
+      );
+      var prepares = 0;
+      final refresh = Completer<bool>();
+      Future<bool> prepare() {
+        prepares++;
+        if (prepares == 1) return Future<bool>.value(true);
+        return refresh.future;
+      }
+
+      await tester.pumpWidget(
+        app(
+          PluginPanelPage(
+            pluginId: 'cpl-panel',
+            title: 'Panel',
+            owner: PluginPageOwner.settingsPanel,
+            onClose: () {},
+            prepare: prepare,
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == 1 &&
+            find.text('engine-view').evaluate().isNotEmpty,
+        reason: 'the first view',
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(PluginPanelPage)),
+      )!;
+      final oldKey = tester
+          .widget<PluginPageView>(find.byType(PluginPageView))
+          .key;
+      final oldEngine = factory.engines.single;
+
+      await tester.tap(find.byTooltip(l10n.browserReload));
+      await _pumpUntil(
+        tester,
+        () => prepares == 2,
+        reason: 'the reload prepare',
+      );
+      await tester.pump();
+      expect(cancels, 1);
+      expect(unmounts, 1);
+      expect(stops, 1);
+      expect(
+        oldEngine.isDisposed,
+        isTrue,
+        reason: 'reload unmounted the old engine through ownership',
+      );
+      expect(find.byType(PluginPageView), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final busyButton = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, LucideIcons.rotateCw),
+      );
+      expect(busyButton.onPressed, isNull, reason: 'one reload at a time');
+      expect(
+        find.text(l10n.pluginStateBroken),
+        findsNothing,
+        reason: 'rebuilding shows only the spinner',
+      );
+
+      await tester.tap(find.byTooltip(l10n.browserReload), warnIfMissed: false);
+      await tester.pump();
+      expect(prepares, 2, reason: 'a second press while busy is ignored');
+
+      refresh.complete(true);
+      await _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == 2 &&
+            find.text('engine-view').evaluate().isNotEmpty,
+        reason: 'the refreshed view',
+      );
+      expect(
+        tester.widget<PluginPageView>(find.byType(PluginPageView)).key,
+        isNot(oldKey),
+        reason: 'a refresh never reuses the old view key',
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    },
+  );
+
+  testWidgets('a failed prepare can be retried from the title-bar refresh', (
+    tester,
+  ) async {
+    final factory = _FakeEngineFactory();
+    PluginPageEngines.instance.debugCreateEngine = factory.create;
+    var prepares = 0;
+    await tester.pumpWidget(
+      app(
+        PluginPanelPage(
+          pluginId: 'cpl-panel',
+          title: 'Panel',
+          owner: PluginPageOwner.settingsPanel,
+          onClose: () {},
+          prepare: () async {
+            prepares++;
+            return prepares >= 3;
+          },
+        ),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PluginPanelPage)),
+    )!;
+    // The first failure is retried automatically once, and fails again.
+    await _pumpUntil(
+      tester,
+      () =>
+          prepares == 2 &&
+          find.text(l10n.pluginStateBroken).evaluate().isNotEmpty,
+      reason: 'the exhausted automatic retry',
+    );
+    await tester.pump();
+    expect(find.byTooltip(l10n.browserReload), findsOneWidget);
+    final broken = tester.widget<Text>(find.text(l10n.pluginStateBroken));
+    expect(broken.style?.fontWeight, FontWeight.w700);
+    final button = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, LucideIcons.rotateCw),
+    );
+    expect(button.onPressed, isNotNull);
+
+    await tester.tap(find.byTooltip(l10n.browserReload));
+    await _pumpUntil(
+      tester,
+      () => prepares == 3 && find.text('engine-view').evaluate().isNotEmpty,
+      reason: 'the manual retry',
+    );
+    expect(find.text(l10n.pluginStateBroken), findsNothing);
+  });
+
+  testWidgets(
+    'a background drop stays pending and does not spend the recovery budget',
+    (tester) async {
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      final factory = _FakeEngineFactory();
+      PluginPageEngines.instance.debugCreateEngine = factory.create;
+      var prepares = 0;
+      await tester.pumpWidget(
+        app(
+          PluginPanelPage(
+            pluginId: 'cpl-panel',
+            title: 'Panel',
+            owner: PluginPageOwner.settingsPanel,
+            onClose: () {},
+            prepare: () async {
+              prepares++;
+              return true;
+            },
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == 1 &&
+            find.text('engine-view').evaluate().isNotEmpty,
+        reason: 'the first view',
+      );
+      final engine = factory.engines.single;
+      expect(engine.visible, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(
+        engine.visible,
+        isFalse,
+        reason: 'the engine pauses in background',
+      );
+      expect(
+        PluginPages.instance.isPinned(key),
+        isTrue,
+        reason: 'backgrounding does not release the page pin',
+      );
+      expect(
+        PluginPageEngines.instance.isVisible(key),
+        isTrue,
+        reason: 'the provider still sees the page as open',
+      );
+
+      PluginPageEngines.instance.debugDrop(key);
+      await tester.pump();
+      await tester.pump();
+      expect(prepares, 1, reason: 'no prepare while the app is not resumed');
+      expect(factory.engines, hasLength(1));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpUntil(
+        tester,
+        () => prepares == 2,
+        reason: 'the pending foreground recovery',
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == 2 &&
+            find.text('engine-view').evaluate().isNotEmpty,
+        reason: 'the recovered view',
+      );
+      expect(prepares, 2);
+
+      // A second background drop is pending again: neither the drop nor the
+      // resume consumes more than the one recovery each foreground entry has.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      PluginPageEngines.instance.debugDrop(key);
+      await tester.pump();
+      await tester.pump();
+      expect(prepares, 2);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _pumpUntil(
+        tester,
+        () => prepares == 3,
+        reason: 'the next foreground recovery',
+      );
+      await _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == 3 &&
+            find.text('engine-view').evaluate().isNotEmpty,
+        reason: 'the recovered view again',
+      );
+      expect(prepares, 3);
+    },
+  );
+
+  testWidgets(
+    'a terminal view failure auto-refreshes once, then waits for the user',
+    (tester) async {
+      final factory = _FakeEngineFactory();
+      PluginPageEngines.instance.debugCreateEngine = factory.create;
+      var prepares = 0;
+      await tester.pumpWidget(
+        app(
+          PluginPanelPage(
+            pluginId: 'cpl-panel',
+            title: 'Panel',
+            owner: PluginPageOwner.settingsPanel,
+            onClose: () {},
+            prepare: () async {
+              prepares++;
+              return true;
+            },
+          ),
+        ),
+      );
+      Future<void> waitForView(int engines) => _pumpUntil(
+        tester,
+        () =>
+            factory.engines.length == engines &&
+            find.text('engine-view').evaluate().isNotEmpty &&
+            PluginPageEngines.instance.isClaimed(key),
+        reason: 'view $engines',
+      );
+
+      await waitForView(1);
+      expect(prepares, 1);
+
+      // The view recovers its first drop itself.
+      PluginPageEngines.instance.debugDrop(key);
+      await waitForView(2);
+      expect(prepares, 2);
+
+      // The second drop exhausts the view's budget and becomes a terminal
+      // failure; the panel spends its one automatic rebuild.
+      PluginPageEngines.instance.debugDrop(key);
+      await waitForView(3);
+      expect(prepares, 3);
+
+      // The fresh view has its own budget again; its retry works, then the next
+      // terminal failure arrives after the panel's automatic attempt is spent.
+      PluginPageEngines.instance.debugDrop(key);
+      await waitForView(4);
+      expect(prepares, 4);
+      PluginPageEngines.instance.debugDrop(key);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(PluginPanelPage)),
+      )!;
+      await _pumpUntil(
+        tester,
+        () => find.text(l10n.pluginStateBroken).evaluate().isNotEmpty,
+        reason: 'the terminal label',
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(prepares, 4, reason: 'the automatic rebuild does not loop');
+      final broken = tester.widget<Text>(find.text(l10n.pluginStateBroken));
+      expect(
+        broken.style?.fontWeight,
+        FontWeight.w700,
+        reason: 'the view failure is the same bold label',
+      );
+
+      await tester.tap(find.byTooltip(l10n.browserReload));
+      await waitForView(5);
+      expect(prepares, 5);
+      expect(find.text(l10n.pluginStateBroken), findsNothing);
+    },
+  );
+
+  testWidgets('a duplicate claim does not trigger an automatic reload', (
+    tester,
+  ) async {
+    PluginPageEngines.instance.claim(key, 'other-host');
+    final factory = _FakeEngineFactory();
+    PluginPageEngines.instance.debugCreateEngine = factory.create;
+    var prepares = 0;
+    await tester.pumpWidget(
+      app(
+        PluginPanelPage(
+          pluginId: 'cpl-panel',
+          title: 'Panel',
+          owner: PluginPageOwner.settingsPanel,
+          onClose: () {},
+          prepare: () async {
+            prepares++;
+            return true;
+          },
+        ),
+      ),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(PluginPanelPage)),
+    )!;
+    await _pumpUntil(
+      tester,
+      () =>
+          prepares == 1 &&
+          find.text(l10n.pluginStateBroken).evaluate().isNotEmpty,
+      reason: 'the duplicate-claim placeholder',
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
+    await tester.pump();
+    expect(prepares, 1, reason: 'the placeholder is not a terminal failure');
+    final broken = tester.widget<Text>(find.text(l10n.pluginStateBroken));
+    expect(broken.style?.fontWeight, FontWeight.w700);
+    expect(find.byTooltip(l10n.browserReload), findsOneWidget);
   });
 
   testWidgets('opening a page for a visible key reuses it, never pushes', (
@@ -412,6 +871,7 @@ void main() {
   ) async {
     final provider = _ReadyProvider();
     addTearDown(provider.dispose);
+    PluginPageEngines.instance.debugCreateEngine = _FakeEngineFactory().create;
     final navigator = GlobalKey<NavigatorState>();
 
     await tester.pumpWidget(
@@ -895,6 +1355,7 @@ void main() {
   testWidgets('a workspace opens on its own route and closes back to the app', (
     tester,
   ) async {
+    PluginPageEngines.instance.debugCreateEngine = _FakeEngineFactory().create;
     final navigator = GlobalKey<NavigatorState>();
     var prepares = 0;
 
@@ -973,7 +1434,8 @@ void main() {
 
 /// An engine with no platform view: enough to count attaches and real loads.
 final class _FakeEngine extends PluginPageEngine {
-  _FakeEngine() : super(key: const PluginRuntimeKey(pluginId: 'cpl-panel')) {
+  _FakeEngine([PluginRuntimeKey? key])
+    : super(key: key ?? const PluginRuntimeKey(pluginId: 'cpl-panel')) {
     _ready.complete();
   }
 
@@ -1014,6 +1476,19 @@ final class _FakeEngine extends PluginPageEngine {
 
   @override
   Future<void> dispose() async => _disposed = true;
+}
+
+final class _FakeEngineFactory {
+  final engines = <_FakeEngine>[];
+
+  Future<PluginPageEngine> create(
+    PluginRuntimeKey key,
+    void Function() onTerminated,
+  ) async {
+    final engine = _FakeEngine(key);
+    engines.add(engine);
+    return engine;
+  }
 }
 
 final class _ReadyProvider extends PluginProvider {

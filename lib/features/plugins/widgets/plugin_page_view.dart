@@ -22,7 +22,12 @@ import '../../../l10n/app_localizations.dart';
 /// flash a stretched 1×1 document (issue #1169). Hiding is the browser's
 /// inactive-tab rule: [Visibility] with `maintainState`, never a reload.
 class PluginPageView extends StatefulWidget {
-  const PluginPageView({super.key, required this.runtimeKey, this.prepare});
+  const PluginPageView({
+    super.key,
+    required this.runtimeKey,
+    this.prepare,
+    this.onTerminalFailure,
+  });
 
   final PluginRuntimeKey runtimeKey;
 
@@ -31,11 +36,16 @@ class PluginPageView extends StatefulWidget {
   /// shows the error instead of remounting.
   final Future<bool> Function()? prepare;
 
+  /// Called once when this host reaches the terminal failure state. A refused
+  /// claim is a placeholder, not this failure, and does not notify.
+  final VoidCallback? onTerminalFailure;
+
   @override
   State<PluginPageView> createState() => _PluginPageViewState();
 }
 
-class _PluginPageViewState extends State<PluginPageView> {
+class _PluginPageViewState extends State<PluginPageView>
+    with WidgetsBindingObserver {
   PluginPageEngine? _engine;
   Widget? _nativeView;
   StreamSubscription<PluginRuntimeKey>? _drops;
@@ -57,18 +67,55 @@ class _PluginPageViewState extends State<PluginPageView> {
   bool _mounting = false;
   bool _mountTried = false;
   bool _needsRemount = false;
+  bool _recovering = false;
+  bool _resumed = true;
   int _recoveries = 0;
+  int _recoverySeq = 0;
   int _epoch = 0;
   Timer? _claimGrace;
 
   @override
   void initState() {
     super.initState();
+    _resumed = _isForeground;
+    WidgetsBinding.instance.addObserver(this);
     _drops = PluginPageEngines.instance.dropped.listen(_onDropped);
     _contested = PluginPageEngines.instance.contested.listen(_onContested);
     _claimChanges = PluginPageEngines.instance.claimChanges.listen(
       (_) => _claimsChanged(),
     );
+  }
+
+  static bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _resumed) return;
+    _resumed = resumed;
+    if (!mounted) return;
+    if (!resumed) {
+      // Keep the pin and the provider's visibility: only the engine pauses.
+      final engine = _engine;
+      if (engine != null) {
+        unawaited(engine.setVisible(false).catchError((Object _) {}));
+      }
+      return;
+    }
+    _recoveries = 0;
+    final engine = _engine;
+    if (engine != null && _visible) {
+      unawaited(engine.setVisible(true).catchError((Object _) {}));
+    }
+    if (_visible) {
+      _ensureClaim();
+      if (_claimed) _reportVisible();
+      if (_presentationSettled && !_attached) _scheduleAttach();
+      _flushPendingRecovery();
+    }
   }
 
   @override
@@ -88,11 +135,10 @@ class _PluginPageViewState extends State<PluginPageView> {
       _mountTried = true;
       unawaited(_mount());
     }
-    if (_visible && _presentationSettled && !_attached) _scheduleAttach();
-    if (_visible && _needsRemount) {
-      _needsRemount = false;
-      _scheduleRemount();
+    if (_visible && _resumed && _presentationSettled && !_attached) {
+      _scheduleAttach();
     }
+    if (_visible && _resumed && _needsRemount) _flushPendingRecovery();
   }
 
   bool _computeVisible() {
@@ -136,15 +182,9 @@ class _PluginPageViewState extends State<PluginPageView> {
   }
 
   void _scheduleAttach() {
-    if (!mounted) return;
+    if (!mounted || !_resumed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _attach();
-    });
-  }
-
-  void _scheduleRemount() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_remount());
+      if (mounted && _resumed) _attach();
     });
   }
 
@@ -157,7 +197,7 @@ class _PluginPageViewState extends State<PluginPageView> {
       );
       if (!mounted) return;
       if (engine.isDisposed) {
-        setState(() => _failed = true);
+        _markFailed();
         return;
       }
       setState(() {
@@ -165,10 +205,13 @@ class _PluginPageViewState extends State<PluginPageView> {
         _failed = false;
       });
       unawaited(_watchDocument(engine));
-      if (_visible && _presentationSettled) _scheduleAttach();
+      unawaited(
+        engine.setVisible(_visible && _resumed).catchError((Object _) {}),
+      );
+      if (_visible && _resumed && _presentationSettled) _scheduleAttach();
     } catch (error) {
       if (!mounted) return;
-      setState(() => _failed = true);
+      _markFailed();
     } finally {
       _mounting = false;
     }
@@ -181,7 +224,7 @@ class _PluginPageViewState extends State<PluginPageView> {
       setState(() => _documentReady = true);
     } catch (error) {
       if (!mounted || !identical(_engine, engine)) return;
-      setState(() => _failed = true);
+      _markFailed();
     }
   }
 
@@ -196,6 +239,7 @@ class _PluginPageViewState extends State<PluginPageView> {
         _attached ||
         _duplicate ||
         !_visible ||
+        !_resumed ||
         !_presentationSettled ||
         engine == null) {
       return;
@@ -218,7 +262,7 @@ class _PluginPageViewState extends State<PluginPageView> {
       await engine.viewReady;
       if (!mounted || epoch != _epoch || !identical(_engine, engine)) return;
       try {
-        await engine.setVisible(_visible);
+        await engine.setVisible(_visible && _resumed);
       } catch (_) {
         // Focus or media controls must not strand the viewport.
       }
@@ -226,19 +270,23 @@ class _PluginPageViewState extends State<PluginPageView> {
       setState(() => _viewReady = true);
     } catch (error) {
       if (!mounted || epoch != _epoch) return;
-      setState(() => _failed = true);
+      _markFailed();
     }
   }
 
   void _syncVisibility() {
     final engine = _engine;
     if (engine != null) {
-      unawaited(engine.setVisible(_visible).catchError((Object _) {}));
+      unawaited(
+        engine.setVisible(_visible && _resumed).catchError((Object _) {}),
+      );
     }
     if (_visible) {
       _ensureClaim();
       if (_claimed) _reportVisible();
-      if (_attached || _presentationSettled) _scheduleAttach();
+      if (_resumed && (_attached || _presentationSettled)) {
+        _scheduleAttach();
+      }
       return;
     }
     _reportHidden();
@@ -254,7 +302,11 @@ class _PluginPageViewState extends State<PluginPageView> {
     _ensureClaim();
     if (_claimed) {
       _reportVisible();
-      _scheduleAttach();
+      if (_needsRemount) {
+        _flushPendingRecovery();
+      } else {
+        _scheduleAttach();
+      }
     }
   }
 
@@ -334,33 +386,74 @@ class _PluginPageViewState extends State<PluginPageView> {
 
   void _onDropped(PluginRuntimeKey key) {
     if (key != widget.runtimeKey || !mounted) return;
+    final owned = _claimed;
     _epoch++;
-    PluginPageEngines.instance.releaseClaim(widget.runtimeKey, this);
+    _recoverySeq++;
+    _recovering = false;
+    if (owned) {
+      PluginPageEngines.instance.releaseClaim(widget.runtimeKey, this);
+    }
     _claimed = false;
     _notifiedVisible = false;
     _claimGrace?.cancel();
     _claimGrace = null;
     _negotiating = false;
-    final exhausted = _recoveries >= 1;
     setState(() {
       _engine = null;
       _nativeView = null;
       _attached = false;
-      _duplicate = false;
       _viewReady = false;
       _documentReady = false;
-      _failed = exhausted;
+      if (owned) {
+        _duplicate = false;
+        _failed = false;
+      }
     });
-    if (exhausted) return;
-    _recoveries++;
-    if (!_visible) {
-      _needsRemount = true;
+    _needsRemount = true;
+    // A host without the claim only drops its stale engine: the owner rebuilds
+    // it, and this host joins that rebuild when it takes the view over.
+    if (!owned || !_resumed || !_visible) return;
+    _flushPendingRecovery();
+  }
+
+  void _flushPendingRecovery() {
+    if (!mounted || !_resumed || !_visible || !_needsRemount) return;
+    if (_recovering) return;
+    if (PluginPageEngines.instance.isMounted(widget.runtimeKey)) {
+      _needsRemount = false;
+      unawaited(_mount());
       return;
     }
+    if (_recoveries >= 1) {
+      _needsRemount = false;
+      _markFailed();
+      return;
+    }
+    _needsRemount = false;
     _scheduleRemount();
   }
 
-  Future<void> _remount() async {
+  void _scheduleRemount() {
+    if (!mounted || !_resumed || !_visible || _recovering) return;
+    _recovering = true;
+    final seq = ++_recoverySeq;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || seq != _recoverySeq) return;
+      if (!_resumed || !_visible) {
+        _recovering = false;
+        _needsRemount = true;
+        return;
+      }
+      if (_recoveries >= 1) {
+        _markFailed();
+        return;
+      }
+      _recoveries++;
+      unawaited(_remount(seq));
+    });
+  }
+
+  Future<void> _remount(int seq) async {
     final prepare = widget.prepare;
     if (prepare != null) {
       var ok = false;
@@ -371,18 +464,41 @@ class _PluginPageViewState extends State<PluginPageView> {
           'plugin page ${widget.runtimeKey.id}: prepare failed: $error',
         );
       }
-      if (!mounted) return;
+      if (!mounted || seq != _recoverySeq) return;
       if (!ok) {
-        setState(() => _failed = true);
+        _markFailed();
         return;
       }
     }
+    if (!mounted || seq != _recoverySeq) return;
+    if (!_resumed || !_visible) {
+      _recovering = false;
+      _needsRemount = true;
+      if (_recoveries > 0) _recoveries--;
+      return;
+    }
     await _mount();
+    if (!mounted || seq != _recoverySeq) return;
+    _recovering = false;
+    _flushPendingRecovery();
+  }
+
+  void _markFailed() {
+    if (!mounted) return;
+    _recoverySeq++;
+    _recovering = false;
+    _needsRemount = false;
+    if (_failed) return;
+    setState(() => _failed = true);
+    widget.onTerminalFailure?.call();
   }
 
   @override
   void dispose() {
     _epoch++;
+    _recoverySeq++;
+    _recovering = false;
+    WidgetsBinding.instance.removeObserver(this);
     _drops?.cancel();
     _contested?.cancel();
     _claimChanges?.cancel();
@@ -409,7 +525,12 @@ class _PluginPageViewState extends State<PluginPageView> {
     if (_failed) {
       return ColoredBox(
         color: surface,
-        child: Center(child: Text(l10n.pluginStateBroken)),
+        child: Center(
+          child: Text(
+            l10n.pluginStateBroken,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
       );
     }
     final view = _nativeView;
@@ -422,7 +543,12 @@ class _PluginPageViewState extends State<PluginPageView> {
           if (view != null)
             Visibility(visible: _visible, maintainState: true, child: view),
           if (_duplicate && !_negotiating)
-            Center(child: Text(l10n.pluginStateBroken))
+            Center(
+              child: Text(
+                l10n.pluginStateBroken,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
           else if (covered)
             ColoredBox(
               color: surface,

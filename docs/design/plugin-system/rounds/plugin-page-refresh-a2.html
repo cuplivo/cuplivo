@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>修订稿 A′ · 只留转圈和加粗的“有问题”</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1c1f24; --muted:#626a76; --line:#e3e6eb;
+    --soft:#f0f2f5; --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 14px 44px;background:var(--bg);color:var(--ink);
+    font:14px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+  .badge{display:inline-flex;align-items:center;font-size:12px;font-weight:700;letter-spacing:.04em;
+    color:#363e4b;background:#eceff4;border:1px solid #d8dde5;border-radius:999px;padding:3px 10px}
+  .badge.primary{color:#fff;background:#2f3540;border-color:#2f3540}
+  h1{font-size:clamp(21px,4.4vw,30px);line-height:1.25;margin:6px 0 8px;letter-spacing:-.01em}
+  .lead{margin:0 0 22px;color:var(--muted);max-width:78ch}
+  h2{font-size:16px;margin:26px 0 10px}
+  p{margin:0 0 10px}
+  code{font-family:var(--mono);font-size:.92em;background:var(--soft);border-radius:4px;padding:1px 4px}
+  .phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:16px 0 8px}
+  .phone-box{min-width:0}
+  .phone{width:100%;max-width:290px;margin:0 auto;border:7px solid #15181d;border-radius:30px;
+    background:#fafbfc;overflow:hidden;box-shadow:0 8px 22px rgba(17,24,39,.12)}
+  .status{height:26px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;background:#fafbfc;font-size:10px;font-weight:700;color:#15181d}
+  .status .dots{display:flex;gap:3px;align-items:center}
+  .status .dot{width:6px;height:6px;border-radius:50%;background:#15181d}
+  .appbar{height:56px;display:flex;align-items:center;gap:4px;padding:0 4px 0 4px;
+    background:#fafbfc;border-bottom:1px solid #e8ebef}
+  .back{width:40px;height:40px;display:grid;place-items:center;flex:0 0 40px}
+  .back svg{width:20px;height:20px;stroke:#1c1f24;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .title{flex:1;min-width:0;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .refresh{width:40px;height:40px;display:grid;place-items:center;flex:0 0 40px;background:transparent;
+    border:0;padding:0}
+  .refresh svg{width:20px;height:20px;stroke:#1c1f24;stroke-width:2;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .page{min-height:310px;padding:16px 14px 22px;background:#fafbfc}
+  .kicker{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#858d99;margin-bottom:4px}
+  .h{font-size:21px;font-weight:750;letter-spacing:-.02em;margin:0 0 10px}
+  .sub{font-size:12px;color:#727b87;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid #e4e8ed;border-radius:14px;padding:11px 12px;margin-bottom:9px;
+    display:flex;align-items:center;justify-content:space-between}
+  .stat .label{font-size:12px;color:#6d7784}
+  .stat .num{font-size:19px;font-weight:750;color:#2f3540}
+  .words{display:flex;flex-wrap:wrap;gap:6px}
+  .word{font-size:12px;background:#fff;border:1px solid #e4e8ed;border-radius:999px;padding:4px 9px;color:#4e5865}
+  .state{min-height:310px;display:flex;align-items:center;justify-content:center;background:#fafbfc;padding:22px;text-align:center}
+  .spinner{width:30px;height:30px;border:3px solid #d7dce3;border-top-color:#48515d;border-radius:50%}
+  .broken{font-size:14px;font-weight:700;color:#2f3540}
+  .caption{font-size:12.5px;color:var(--muted);text-align:center;max-width:280px;margin:10px auto 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}body{padding:20px 12px 36px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .card h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  ul{margin:0;padding-left:18px}li{margin:0 0 6px}li:last-child{margin-bottom:0}
+  .callout{border-left:3px solid #4b5565;background:#eef0f4;border-radius:0 10px 10px 0;padding:10px 12px;margin:12px 0}
+  .callout.ok{border-color:#2d7a54;background:#eaf5ef}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .tag.ok{color:#236143;background:#dceee4}
+  .tag.note{color:#394150;background:#e3e7ed}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+  .foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .k{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge primary">修订稿 · A′</span>
+    <span class="badge">颜色随 App 主题</span>
+    <span class="badge">不新增文案</span>
+  </header>
+
+  <h1>A′：只保留加载转圈和加粗的“有问题”</h1>
+  <p class="lead">
+    标题栏刷新按钮沿用 App 当前的 <code>AppBarTheme</code> 与普通 <code>IconButton</code>，不自造蓝色圆底，也不新增图标样式。
+    重建过程中只显示加载转圈；如果仍然失败，只显示加粗的“有问题”，不加说明、标签或按钮文案。
+  </p>
+
+  <div class="phones">
+    <div class="phone-box">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div>
+        <div class="appbar">
+          <span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>
+          <span class="title">生词本</span>
+          <span class="refresh" aria-label="重新加载"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+        </div>
+        <div class="page">
+          <div class="kicker">PLUGIN PAGE</div>
+          <div class="h">今天背 12 个词</div>
+          <div class="sub">页面正常时，刷新仍在标题栏右侧。</div>
+          <div class="stat"><span class="label">今日新词</span><span class="num">12</span></div>
+          <div class="stat"><span class="label">待复习</span><span class="num">28</span></div>
+          <div class="words"><span class="word">abandon</span><span class="word">brief</span><span class="word">curious</span></div>
+        </div>
+      </div>
+      <div class="caption">正常：标准 AppBar，图标取当前主题前景色。</div>
+    </div>
+
+    <div class="phone-box">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div>
+        <div class="appbar">
+          <span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>
+          <span class="title">生词本</span>
+          <span class="refresh" aria-label="重新加载"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+        </div>
+        <div class="state"><span class="spinner" aria-label="加载中"></span></div>
+      </div>
+      <div class="caption">自动重建或手动刷新：只转圈，不写“自动重建中”。</div>
+    </div>
+
+    <div class="phone-box">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div>
+        <div class="appbar">
+          <span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>
+          <span class="title">生词本</span>
+          <span class="refresh" aria-label="重新加载"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+        </div>
+        <div class="state"><span class="broken">有问题</span></div>
+      </div>
+      <div class="caption">仍失败：只显示加粗的“有问题”，不自动循环；刷新仍在。</div>
+    </div>
+  </div>
+
+  <div class="callout ok">
+    <p><span class="tag ok">已按批注改</span>
+    蓝色只是上一稿的示意色，不是实际设计。实际不新增任何颜色、圆底或图标样式；刷新是一个标准标题栏动作，使用 App 当前主题的前景色。</p>
+    <p>恢复失败时没有说明文案，也没有“自动重建 1 次”之类的新增标签：加载就转圈，失败就只显示加粗的“有问题”。</p>
+  </div>
+
+  <h2>落地后的三个状态</h2>
+  <table>
+    <tr><th>状态</th><th>界面</th></tr>
+    <tr><td>页面正常</td><td>标题栏右侧常驻刷新图标；AppBar 其余部分不变。</td></tr>
+    <tr><td>后台回收后回到前台，或用户点刷新</td><td>页面内容位置显示加载转圈，不显示说明文字。</td></tr>
+    <tr><td>重建仍然失败</td><td>页面内容位置只显示加粗的“有问题”；刷新按钮仍可点；不会自动反复重载。</td></tr>
+  </table>
+
+  <h2>保持不变的行为</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>恢复</h3>
+      <ul>
+        <li>后台期间不启动重建；回到前台后只恢复一次。</li>
+        <li>“有问题”出现后自动重建一次；仍然失败就停住，不再自动循环。</li>
+        <li>短时间退后台回来时，页面仍原样保留，不重载。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>刷新与文案</h3>
+      <ul>
+        <li>按钮使用现有图标与现有“重新加载”本地化文案，不新增 l10n 键。</li>
+        <li>刷新等同关闭再打开插件页：插件 store 中的数据保留，页面内未保存的状态会丢。</li>
+        <li>正在等待该页回答的工具调用会在刷新时取消；侧栏 tab 不在本次范围。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    修订点：实际配色跟随 App 主题；删除“回到前台后……”说明文案；删除“自动重建 1 次”标签；错误文字仅加粗，不新增任何文案。
+  </div>
+</div>
+</body>
+</html>

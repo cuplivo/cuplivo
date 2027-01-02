@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/plugins/plugin_runtime_pool.dart';
@@ -126,13 +127,19 @@ class PluginPanelPage extends StatefulWidget {
   State<PluginPanelPage> createState() => _PluginPanelPageState();
 }
 
-class _PluginPanelPageState extends State<PluginPanelPage> {
+class _PluginPanelPageState extends State<PluginPanelPage>
+    with WidgetsBindingObserver {
   PluginRuntimeKey get _key =>
       widget.instanceKey ?? PluginRuntimeKey.plugin(widget.pluginId);
 
   bool _started = false;
   bool _ready = false;
   bool _failed = false;
+  bool _reloading = false;
+  bool _autoReloadArmed = true;
+  bool _autoReloadPending = false;
+  bool _resumed = true;
+  int _generation = 0;
 
   PluginProvider? _panelProvider;
   void Function(String pluginId)? _closeCallback;
@@ -140,12 +147,29 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
   @override
   void initState() {
     super.initState();
+    _resumed = _isForeground;
+    WidgetsBinding.instance.addObserver(this);
     // Acquire before preparing, so a call that starts waiting while the document
     // loads is not the only owner.
     // This page instance is its own surface: two routes of the same owner share
     // one key, and each must hold its own reference.
     unawaited(PluginPages.instance.acquire(_key, widget.owner, token: this));
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
+  }
+
+  static bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed == _resumed) return;
+    _resumed = resumed;
+    if (!mounted || !resumed) return;
+    _autoReloadArmed = true;
+    if (_failed || _autoReloadPending) _scheduleAutoReload();
   }
 
   @override
@@ -156,6 +180,7 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final provider = _panelProvider;
     if (provider != null && identical(provider.closePanel, _closeCallback)) {
       provider.closePanel = null;
@@ -167,6 +192,8 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     unawaited(_dropPage());
     super.dispose();
   }
+
+  bool get _busy => _reloading || (_started && !_ready && !_failed);
 
   Future<void> _dropPage() async {
     await PluginPages.instance.release(_key, widget.owner, token: this);
@@ -187,8 +214,8 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
 
   Future<void> _start() async {
     if (_started || !mounted) return;
-    _started = true;
-    final ready = await widget.prepare();
+    setState(() => _started = true);
+    final ready = await _prepare();
     if (!mounted) {
       // The surface left while its document loaded: a runtime created after the
       // release is exactly the orphan round A11k exists to prevent.
@@ -197,26 +224,129 @@ class _PluginPanelPageState extends State<PluginPanelPage> {
     }
     if (!ready) {
       unawaited(_dropPage());
-      setState(() => _failed = true);
+      _showFailure();
       return;
     }
     setState(() => _ready = true);
   }
 
+  Future<bool> _prepare() async {
+    try {
+      return await widget.prepare();
+    } catch (error) {
+      debugPrint('plugin page ${_key.id}: prepare failed: $error');
+      return false;
+    }
+  }
+
+  /// Rebuilds the page from its own store, removing the current view first.
+  ///
+  /// The old view must be disposed before the runtime stops: its State owns a
+  /// drop subscription and a claim, and either one would remount the engine
+  /// behind this fresh generation.
+  Future<void> _refresh() async {
+    if (_reloading || !mounted) return;
+    _reloading = true;
+    _autoReloadPending = false;
+    try {
+      setState(() {
+        _ready = false;
+        _failed = false;
+        _generation++;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) {
+        await PluginPages.instance.stopIfUnpinned(_key);
+        return;
+      }
+      await PluginPages.instance.acquire(_key, widget.owner, token: this);
+      await PluginPages.instance.reload(_key);
+      if (!mounted) {
+        await PluginPages.instance.stopIfUnpinned(_key);
+        return;
+      }
+      final ready = await _prepare();
+      if (!mounted) {
+        await PluginPages.instance.stopIfUnpinned(_key);
+        return;
+      }
+      if (!ready) {
+        unawaited(_dropPage());
+        _showFailure();
+        return;
+      }
+      setState(() {
+        _ready = true;
+        _failed = false;
+      });
+    } catch (error) {
+      debugPrint('plugin page ${_key.id}: refresh failed: $error');
+      if (!mounted) {
+        await PluginPages.instance.stopIfUnpinned(_key);
+        return;
+      }
+      unawaited(_dropPage());
+      _showFailure();
+    } finally {
+      _reloading = false;
+    }
+  }
+
+  void _showFailure() {
+    if (!mounted) return;
+    setState(() {
+      _failed = true;
+      _ready = false;
+    });
+    _scheduleAutoReload();
+  }
+
+  /// The one automatic rebuild a foreground entry gets after a failure.
+  void _scheduleAutoReload() {
+    if (!mounted || !_autoReloadArmed) return;
+    _autoReloadPending = true;
+    if (!_resumed) return;
+    _autoReloadArmed = false;
+    _autoReloadPending = false;
+    final generation = _generation;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _generation != generation || _reloading) return;
+      unawaited(_refresh());
+    });
+  }
+
+  void _onViewTerminalFailure() {
+    _scheduleAutoReload();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: widget.onClose),
         title: Text(widget.title),
+        actions: [
+          IconButton(
+            onPressed: _busy ? null : _refresh,
+            tooltip: l10n.browserReload,
+            icon: const Icon(LucideIcons.rotateCw),
+          ),
+        ],
       ),
       body: _failed
-          ? Center(child: Text(AppLocalizations.of(context)!.pluginStateBroken))
+          ? Center(
+              child: Text(
+                l10n.pluginStateBroken,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
           : (_ready
                 ? PluginPageView(
-                    key: ValueKey(_key),
+                    key: ValueKey<Object>((_key, _generation)),
                     runtimeKey: _key,
-                    prepare: widget.prepare,
+                    prepare: _prepare,
+                    onTerminalFailure: _onViewTerminalFailure,
                   )
                 : const Center(child: CircularProgressIndicator())),
     );

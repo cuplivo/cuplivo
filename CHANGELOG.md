@@ -1,20 +1,30 @@
 # Changelog
 
-## [Unreleased]
+## [6.7.0] - 2027-01-02
 
+> ⚠️ Upgrading from v5? You still need to **pair again**.
+> ⚠️ Sync protocol 18: every device on v6.x must be **upgraded together** to this build before sync can continue; no re-pairing is needed.
+> ⚠️ **Plugin migration**: the `chat.footer` slot name has been removed; use `sidebar.footer` instead.
 > ⚠️ **Plugins are experimental**: they rely on host interfaces that change between Cuplivo versions, so a plugin may need an update to keep working after Cuplivo is updated.
 
 ### Added
 
-- **Plugin author API**: `cuplivo.ui.invalidate(slot)` marks a declared slot dirty so the host redraws it on the next frame (at most once per plugin and slot every 2 s); `cuplivo.ui.open_panel()` is exposed beside it and succeeds only where the host has a real page opener
+- **Plugin API**: `cuplivo.ui.invalidate(slot)` asks the host to redraw on the next frame; `cuplivo.ui.open_panel()` opens a panel (#1193 by @cup113)
+- **Plugin slot scope**: a slot can declare `"scope": "conversation"` or `"global"`; conversation-scoped slots receive the conversation id and title, while a global slot keeps its rendered surface when switching conversations (#1193 by @cup113)
 
 ### Changed
 
-- **Conversation plugin slots**: a plugin can now appear in `sidebar.footer`, `composer.header` (above the input) and `composer.footer` (below it); these session slots require the `footer` capability and receive the current conversation's id and title (never its message text). Switching conversations renders a fresh surface at once, while same-conversation refreshes keep the plugin's local UI state
-- **Plugin slot scope**: a slot can declare `"scope": "conversation"` (default) or `"global"`; a global contribution receives no conversation id or title and keeps its rendered surface across conversation switches. The bundled usage and hello samples are global
-- **Plugin refresh timing**: a finished reply's event reaches the live page before slots are asked to redraw, and the bundled usage sample no longer double-counts it
-- **Plugin event handlers**: a handler's returned promise is not awaited; an async handler must call `cuplivo.ui.invalidate(slot)` after its async work to request a redraw. Initial page creation and loading now fail within the render timeout instead of hanging
-- **Plugin slot/event isolation**: each plugin has its own slot revision so another plugin's event cannot redraw it; overflowed event waiters settle after the next evaluate; `invalidate` accepts only the three session slots; `open_panel` requires a real page; creator draft loading respects its time budget
+- **Sync protocol 18**: session exchange now runs over an authenticated WebSocket, avoiding the large latency and pagination inconvenience of repeated requests; every device must be **upgraded together** to this build before sync can continue; no re-pairing is needed (#1186 by @Pheobe-Southwood)
+- Sync progress UI improvements (#1186 by @Pheobe-Southwood)
+- **Conversation plugin slots changed**: plugins can appear in `sidebar.footer`, `composer.header` (above the input) and `composer.footer` (below it); `chat.footer` is removed, so existing plugins need to migrate. They receive the current conversation's id and title (never its message text) and re-render when the conversation changes (#1193 by @cup113)
+
+### Fixed
+
+- **Workspace sync case conflicts**: when workspace sync is paused, "name conflict" and "unreadable" are distinguished, and clicking shows and copies the specific problem; fixed pushed files creating new case conflicts when sibling directories differ only by case (#1186 by @Pheobe-Southwood)
+- **Trackpad scrolling on Windows**: the built-in browser and plugin panels scroll with a two-finger trackpad again (#1192 by @cup113)
+- **Opening an assistant or group from Create**: returns to the chat surface before opening the conversation, fixing the case with no existing chats where the conversation opened behind Create with no way back (#1195 by @cup113)
+- **Plugin panel background recovery**: self-heals from the "Needs attention" state (#1198 by @cup113)
+- The bundled usage sample no longer double-counts (#1193 by @cup113)
 
 ## [6.6.0] - 2026-12-29
 

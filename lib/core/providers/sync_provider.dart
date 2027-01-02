@@ -28,6 +28,7 @@ import '../services/sync/sync_transport.dart';
 import '../services/sync/tailcat_pair_qr.dart';
 import '../services/sync/sync_file_plane.dart';
 import '../services/sync/sync_file_root_sources.dart';
+import '../services/sync/workspace_content_index.dart';
 
 /// Outcome of a pairing attempt, with a stable error code the UI maps to a
 /// localized message (`invalid_pin`, `busy`, `unreachable`,
@@ -157,6 +158,9 @@ class SyncWorkspaceSummary {
     required this.truncated,
     required this.enabled,
     this.unreadable = false,
+    this.issues = const [],
+    this.caseCollisionCount = 0,
+    this.readErrorCount = 0,
   });
 
   final String id;
@@ -177,13 +181,35 @@ class SyncWorkspaceSummary {
   /// them (see `WorkspaceContentIndex.incomplete`).
   final bool unreadable;
 
+  /// Concrete read errors and case-folding collisions captured during the walk.
+  final List<WorkspaceContentIssue> issues;
+
+  /// Total case-folding path collisions found during the walk.
+  final int caseCollisionCount;
+
+  /// Total root/directory/file read failures found during the walk.
+  final int readErrorCount;
+
+  /// Whether at least one case-folding path collision paused this workspace.
+  bool get hasCaseConflict => caseCollisionCount > 0;
+
+  /// Whether this workspace has any diagnostic issue pausing content sync.
+  bool get hasIssues => unreadable || hasCaseConflict;
+
+  /// How many issues were omitted beyond the retained [issues] cap.
+  int get omittedIssueCount {
+    final total = caseCollisionCount + readErrorCount;
+    final omitted = total - issues.length;
+    return omitted > 0 ? omitted : 0;
+  }
+
   /// The device-local switch. Off means this device neither uploads nor
   /// downloads this workspace's files; its record still syncs, because a row
   /// this device stopped publishing would be read by the peer as a deletion.
   final bool enabled;
 
   /// Whether the section counts this workspace as one that is syncing content.
-  bool get syncing => enabled && !truncated && !unreadable;
+  bool get syncing => enabled && !truncated && !hasIssues;
 
   SyncWorkspaceSummary copyWith({bool? enabled}) => SyncWorkspaceSummary(
     id: id,
@@ -192,6 +218,9 @@ class SyncWorkspaceSummary {
     totalBytes: totalBytes,
     truncated: truncated,
     unreadable: unreadable,
+    issues: issues,
+    caseCollisionCount: caseCollisionCount,
+    readErrorCount: readErrorCount,
     enabled: enabled ?? this.enabled,
   );
 }
@@ -433,7 +462,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// which is how a device that was being *dialled* showed an idle card and a
   /// "Sync now" button while its own session was running. A peer whose session
   /// has published no beat yet is not in the map, and that is correct: the
-  /// engine publishes `connecting` synchronously before its first await.
+  /// engine publishes `preparing` synchronously before its first await.
   Set<String> get busyDeviceIds =>
       _engine?.sessionProgress.keys.toSet() ?? const <String>{};
 
@@ -459,7 +488,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// tunnel, not a property of the pairing.
   ///
   /// An entry outlives a failed probe by [kSyncPathReadingTtl] and no longer:
-  /// [_filePresenceRound] keeps it through a miss and drops it once it is old.
+  /// [peerPath] keeps it through a miss and drops it once it is old.
   final Map<String, SyncPeerPath> _peerPaths = {};
 
   /// Peers a session has answered for. The dot prefers "a session talked to
@@ -468,7 +497,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> _sessionEvidence = {};
 
   Timer? _presenceTimer;
-  bool _presenceRunning = false;
+  final _probes = <String, _PeerProbe>{};
+  final _pathProbes = <String, Future<void>>{};
+  int _peerRead = 0;
 
   /// Successful automatic-round arrivals, for the app-level announcer. The
   /// provider emits; the announcer decides what a toast looks like. Broadcast,
@@ -996,7 +1027,16 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final store = _store;
     if (store == null) return;
     try {
-      peers = await store.listPeers();
+      final read = ++_peerRead;
+      final generation = _generation;
+      final records = await store.listPeers();
+      if (!_stillCurrent(generation) || read != _peerRead) return;
+      for (final old in peers) {
+        if (!records.any((next) => _samePairing(old, next))) {
+          _forgetPresence(old.deviceId);
+        }
+      }
+      peers = records;
     } on IOException catch (error) {
       debugPrint('sync: reading the peer list failed: $error');
     }
@@ -1089,8 +1129,8 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// the caller is a dialog that has to close. Failures report themselves on the
   /// peer's card.
   void _kickInitialSync(SyncPeerRecord peer) {
-    // A pairing is also the first moment a path can be measured.
-    unawaited(refreshPresence());
+    // The session itself proves reachability. Avoid opening a second
+    // connection for a heartbeat that the first progress frame would retire.
     // Fire-and-forget, and it reports its own failures on the card. An
     // exception escaping here would surface as an unhandled async error
     // attributed to whatever ran next.
@@ -1170,10 +1210,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     } else {
       await _store?.deletePeer(deviceId);
     }
-    onlineDeviceIds.remove(deviceId);
-    _probeMisses.remove(deviceId);
-    _sessionEvidence.remove(deviceId);
-    _peerPaths.remove(deviceId);
+    _forgetPresence(deviceId);
     await refreshPeers();
     _notify();
   }
@@ -1325,7 +1362,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final peer = peers.where((p) => p.deviceId == deviceId).firstOrNull;
     if (peer == null) return null;
     // No busy mark is written here: the engine publishes the round's first
-    // beat (`connecting`) synchronously inside `syncWithPeer`, and
+    // beat (`preparing`) synchronously inside `syncWithPeer`, and
     // [busyDeviceIds] reads that map. A round that never reaches the engine has
     // proved nothing, and a mark this provider wrote would be one more thing to
     // clear in a `finally`.
@@ -1338,6 +1375,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notify();
     try {
       final measured = peerPath(peer.deviceId);
+      // A cold path can be measured while the local manifest is built.
+      // Only hello establishes reachability for this round.
+      if (measured == null) unawaited(_measurePath(engine, peer));
       final report = await engine.syncWithPeer(
         peer,
         path: measured == null
@@ -1348,6 +1388,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
                 latencyMs: measured.latencyMs,
               ),
       );
+      if (engine != _engine || !peers.any((p) => _samePairing(p, peer))) {
+        return null;
+      }
       lastReport = report;
       _recordSessionVerdict(deviceId, report);
       // One retry for the two refusals that mean "this pair tried at the same
@@ -1438,7 +1481,11 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _recordSessionVerdict(String deviceId, SyncSessionReport report) {
     // Not an attempt at all: the peer's own session superseded this round, and
     // that session files its own evidence when it ends.
-    if (report.refusal == SyncRefusalReason.superseded) return;
+    if (report.refusal == SyncRefusalReason.superseded ||
+        report.cancelled ||
+        report.failure == SyncFailureReason.internal) {
+      return;
+    }
     final answered = switch (report.failure) {
       SyncFailureReason.unreachable || SyncFailureReason.timeout => false,
       SyncFailureReason.peerError || SyncFailureReason.internal || null => true,
@@ -1482,62 +1529,80 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// verdict, and until one side answers, "a round is running" is not evidence
   /// the peer is there.
   Future<void> refreshPresence() async {
-    if (_disposed || !started || _presenceRunning) return;
     final engine = _engine;
-    if (engine == null) return;
-    _presenceRunning = true;
-    try {
-      // A session that published nothing for its stall window, or was left
-      // behind by a peer that vanished, is dropped here too: this tick is the
-      // only clock that runs while the user is looking at a card, and a
-      // "syncing" line nobody owns must not outlive the session it describes.
-      engine.sweepSessions();
-      // Every paired peer is *known* (its dot and path must not survive
-      // unpairing); only the non-busy ones are probed — a busy peer keeps the
-      // evidence it already has until its session settles it.
-      final known = <String>{};
-      final targets = <SyncPeerRecord>[];
-      for (final peer in peers) {
-        known.add(peer.deviceId);
-        if (!busyDeviceIds.contains(peer.deviceId)) targets.add(peer);
-      }
-      final rounds = await Future.wait([
-        for (final peer in targets) _probePeer(engine, peer),
-      ]);
-      if (_disposed) return;
-      for (var index = 0; index < targets.length; index++) {
-        _filePresenceRound(targets[index].deviceId, rounds[index]);
-      }
-      // A peer whose record changed since the last round (unpaired) must not
-      // keep a dot or a path from the previous set.
-      onlineDeviceIds.removeWhere((id) => !known.contains(id));
-      _probeMisses.removeWhere((id) => !known.contains(id));
-      _sessionEvidence.removeWhere((id) => !known.contains(id));
-      _peerPaths.removeWhere((id, _) => !known.contains(id));
-      _notify();
-    } finally {
-      _presenceRunning = false;
+    if (_disposed || !started || engine == null) return;
+    engine.sweepSessions();
+    final pending = <Future<void>>[];
+    for (final peer in peers) {
+      final id = peer.deviceId;
+      if (busyDeviceIds.contains(id)) continue;
+      final probe = _probes.putIfAbsent(id, _PeerProbe.new);
+      // Join only the measurement that is already running. A slow relay
+      // lookup must never suppress the next heartbeat, even for this peer.
+      pending.add(probe.ping ??= _refreshPing(engine, peer, probe));
+      pending.add(_measurePath(engine, peer));
     }
+    _notify();
+    await Future.wait(pending);
   }
 
-  /// One peer's two measurements, started together: the ping decides the dot,
-  /// the path probe fills the chip, and neither waits for the other.
-  Future<_PresenceProbe> _probePeer(
+  static bool _samePairing(SyncPeerRecord a, SyncPeerRecord b) =>
+      a.deviceId == b.deviceId &&
+      a.address == b.address &&
+      a.secret == b.secret;
+
+  void _forgetPresence(String id) {
+    _probes.remove(id)?.close();
+    _pathProbes.remove(id);
+    onlineDeviceIds.remove(id);
+    _probeMisses.remove(id);
+    _sessionEvidence.remove(id);
+    _peerPaths.remove(id);
+    _busyRetryTimers.remove(id)?.cancel();
+  }
+
+  Future<void> _refreshPing(
     SyncEngine engine,
     SyncPeerRecord peer,
+    _PeerProbe probe,
   ) async {
-    final ping = _pingPeer(engine, peer);
-    final path = _probePeerPath(engine, peer);
-    return _PresenceProbe(ping: await ping, path: await path);
+    final id = peer.deviceId;
+    final verdict = await _pingPeer(engine, peer, probe);
+    probe.ping = null;
+    if (_probes[id] != probe || _engine != engine) return;
+    if (verdict == _PingVerdict.answered || verdict == _PingVerdict.unpaired) {
+      probe.paired = verdict == _PingVerdict.answered;
+    }
+    _filePing(id, verdict);
+    _notify();
+  }
+
+  Future<void> _measurePath(SyncEngine engine, SyncPeerRecord peer) {
+    final id = peer.deviceId;
+    return _pathProbes.putIfAbsent(id, () {
+      final measurement = _probePeerPath(engine, peer);
+      late final Future<void> pending;
+      pending = measurement.then((path) {
+        if (_pathProbes[id] != pending) return;
+        _pathProbes.remove(id);
+        if (_engine != engine) return;
+        if (path != null) _peerPaths[id] = path;
+        _notify();
+      });
+      return pending;
+    });
   }
 
   /// The authenticated ping. It is the only measurement that proves the pairing
   /// too: the request carries this device's per-peer secret, so an answer means
   /// "reachable and still paired".
-  Future<_PingVerdict> _pingPeer(SyncEngine engine, SyncPeerRecord peer) async {
-    SyncClientSession? session;
+  Future<_PingVerdict> _pingPeer(
+    SyncEngine engine,
+    SyncPeerRecord peer,
+    _PeerProbe probe,
+  ) async {
     try {
-      session = engine.client.openSession(peer);
+      final session = probe.client ??= engine.client.openSession(peer);
       await session.ping();
       return _PingVerdict.answered;
     } on SyncClientException catch (error) {
@@ -1546,11 +1611,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           // The listener said "not now": its load, not the peer's reachability.
           return _PingVerdict.noVerdict;
         case 'not_paired':
-          // A 401 came *from* the peer: it is there, it just does not
-          // recognise this pairing any more. That is the strongest kind of
-          // "online", and the next session's `not_paired` refusal is what
-          // asks the user to pair again.
-          return _PingVerdict.answered;
+          return _PingVerdict.unpaired;
         default:
           return _PingVerdict.miss;
       }
@@ -1558,16 +1619,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       // A probe classifies a peer; it never aborts the round it belongs to.
       // A tunnel that could not be established is a miss, and the next tick
       // tries again.
+      probe.close();
       return _PingVerdict.miss;
-    } finally {
-      session?.close();
     }
   }
 
   /// The tunnel's own path measurement, or null when this tick could not
   /// measure it.
   ///
-  /// A null is not a verdict: [_filePresenceRound] keeps the previous reading
+  /// A null is not a verdict: [peerPath] keeps the previous reading
   /// while it is younger than [kSyncPathReadingTtl], because one lost
   /// `discoPing` — a tunnel re-traversing NAT — is the same kind of event as one
   /// lost ping, which the dot forgives too.
@@ -1588,9 +1648,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Folds one peer's round into the dot and the path map.
-  void _filePresenceRound(String deviceId, _PresenceProbe probe) {
-    switch (probe.ping) {
+  void _filePing(String deviceId, _PingVerdict verdict) {
+    switch (verdict) {
+      case _PingVerdict.unpaired:
       case _PingVerdict.answered:
         onlineDeviceIds.add(deviceId);
         _probeMisses.remove(deviceId);
@@ -1612,20 +1672,6 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           _sessionEvidence.remove(deviceId);
         }
     }
-    final path = probe.path;
-    if (path != null) {
-      _peerPaths[deviceId] = path;
-    } else {
-      // A miss does not clear the chip on its own: the reading is still the last
-      // thing the tunnel said, and a chip that blinks away every few seconds
-      // reads as "no path" rather than "one lost measurement". It is dropped
-      // once it is older than [kSyncPathReadingTtl], which a later tick does.
-      final previous = _peerPaths[deviceId];
-      if (previous != null &&
-          _now().difference(previous.measuredAt) > kSyncPathReadingTtl) {
-        _peerPaths.remove(deviceId);
-      }
-    }
   }
 
   void _startPresenceTimer() {
@@ -1638,6 +1684,15 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _stopPresenceTimer() {
     _presenceTimer?.cancel();
     _presenceTimer = null;
+    for (final probe in _probes.values) {
+      probe.close();
+    }
+    _probes.clear();
+    _pathProbes.clear();
+    onlineDeviceIds.clear();
+    _probeMisses.clear();
+    _sessionEvidence.clear();
+    _peerPaths.clear();
   }
 
   /// Live progress of the session this device has with [deviceId], in either
@@ -1651,7 +1706,24 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The path the presence tick last measured for [deviceId], or null while no
   /// path probe has answered yet.
-  SyncPeerPath? peerPath(String deviceId) => _peerPaths[deviceId];
+  SyncPeerPath? peerPath(String deviceId) {
+    final path = _peerPaths[deviceId];
+    if (path == null ||
+        _now().difference(path.measuredAt) > kSyncPathReadingTtl) {
+      return null;
+    }
+    return path;
+  }
+
+  /// Null until this pairing has an explicit answer. A busy listener or a
+  /// missing packet cannot confirm or revoke the pairing.
+  bool? pairingConfirmed(String deviceId) => _probes[deviceId]?.paired;
+
+  bool checkingPresence(String deviceId) =>
+      _probes[deviceId]?.ping != null &&
+      !onlineDeviceIds.contains(deviceId) &&
+      !_sessionEvidence.contains(deviceId) &&
+      !_probeMisses.contains(deviceId);
 
   /// What the dot's answer is based on, so the card can say *why* — a gray dot
   /// beside nothing at all is a different statement from a gray dot the last
@@ -1686,7 +1758,10 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             fileCount: snapshot.index.files.length,
             totalBytes: snapshot.index.totalBytes,
             truncated: snapshot.index.truncated,
-            unreadable: snapshot.index.incomplete,
+            unreadable: snapshot.index.hasReadError,
+            issues: snapshot.index.issues,
+            caseCollisionCount: snapshot.index.caseCollisionCount,
+            readErrorCount: snapshot.index.readErrorCount,
             enabled: snapshot.enabled,
           ),
       ];
@@ -1942,7 +2017,7 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// A progress beat of a running session, in either role.
   ///
-  /// Any beat past the dial means the peer answered — `exchanging` is published
+  /// The engine records an answer independently of phase. `exchanging` is published
   /// only once both hello manifests are in hand, and the answering side starts
   /// at `receiving` with the caller's plan — so it is online evidence of
   /// the strongest kind: bytes are flowing right now. This is what keeps a
@@ -1953,7 +2028,9 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final progress = _engine?.sessionProgress;
     if (progress != null) {
       for (final entry in progress.entries) {
-        if (entry.value.phase == SyncSessionPhase.connecting) continue;
+        // A late heartbeat cannot override hello. Path readings are independent.
+        _probes.remove(entry.key)?.close();
+        if (!entry.value.peerAnswered) continue;
         onlineDeviceIds.add(entry.key);
         _sessionEvidence.add(entry.key);
         _probeMisses.remove(entry.key);
@@ -2043,20 +2120,26 @@ class SyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-/// What one presence tick learned about one peer.
-class _PresenceProbe {
-  const _PresenceProbe({required this.ping, this.path});
+/// Owned by one pairing until a session, pause or unpair retires it.
+/// Keep the HTTP connection warm between foreground heartbeats.
+class _PeerProbe {
+  bool? paired;
+  SyncClientSession? client;
+  Future<void>? ping;
 
-  final _PingVerdict ping;
-  final SyncPeerPath? path;
+  void close() {
+    client?.close();
+    client = null;
+  }
 }
 
-/// The authenticated ping's answer, in the three shapes that matter: an answer,
-/// a refusal that is not a verdict, and silence.
+/// Reachability and pairing evidence from an authenticated ping.
 enum _PingVerdict {
-  /// The peer answered: reachable and still paired (or answered a 401, which
-  /// proves it is there but no longer holds this pairing).
+  /// Reachable and still paired.
   answered,
+
+  /// Reachable, but the peer rejected this pairing.
+  unpaired,
 
   /// The listener said "not now" (`ping_busy`): its load, not the peer.
   noVerdict,

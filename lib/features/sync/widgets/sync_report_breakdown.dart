@@ -34,24 +34,9 @@ class SyncReportBreakdown extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     if (report.refusal != null) {
-      // The pairing is gone on the other side — unpaired there, reset there, or
-      // a re-pairing only one device finished. Nothing this device can do on its
-      // own repairs it, so the banner carries the one action that does.
-      final needsPairing = report.refusal == SyncRefusalReason.notPaired;
-      return _OutcomeBanner(
-        icon: Lucide.TriangleAlert,
-        text: syncRefusalMessage(l10n, report.refusal!),
-        color: context.appColors.warning,
-        action: needsPairing && onPairAgain != null
-            ? TextButton(
-                onPressed: onPairAgain,
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: cs.primary,
-                ),
-                child: Text(l10n.lanSyncPairAgain),
-              )
-            : null,
+      return SyncRefusalBanner(
+        reason: report.refusal!,
+        onPairAgain: onPairAgain,
       );
     }
     if (report.cancelled) {
@@ -80,6 +65,39 @@ class SyncReportBreakdown extends StatelessWidget {
       );
     }
     return _SuccessBreakdown(report: report);
+  }
+}
+
+/// Live pairing refusals and completed sessions offer the same repair.
+class SyncRefusalBanner extends StatelessWidget {
+  const SyncRefusalBanner({super.key, required this.reason, this.onPairAgain});
+
+  final SyncRefusalReason reason;
+  final VoidCallback? onPairAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    // The pairing is gone on the other side — unpaired there, reset there, or
+    // a re-pairing only one device finished. Nothing this device can do on its
+    // own repairs it, so the banner carries the one action that does.
+    final needsPairing = reason == SyncRefusalReason.notPaired;
+    return _OutcomeBanner(
+      icon: Lucide.TriangleAlert,
+      text: syncRefusalMessage(l10n, reason),
+      color: context.appColors.warning,
+      action: needsPairing && onPairAgain != null
+          ? TextButton(
+              onPressed: onPairAgain,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: cs.primary,
+              ),
+              child: Text(l10n.lanSyncPairAgain),
+            )
+          : null,
+    );
   }
 }
 

@@ -5,8 +5,11 @@ import 'dart:io';
 import 'sync_admission.dart';
 import 'sync_limits.dart';
 import 'sync_models.dart';
+import 'sync_socket.dart';
 import 'sync_store.dart';
 import 'sync_transport.dart';
+
+part 'sync_socket_server.dart';
 
 /// Handler surface the sync engine implements behind [SyncServer]. The server
 /// is transport only: routing, the app-layer authentication, JSON/gzip codecs
@@ -200,7 +203,7 @@ enum _Lane { ping, pair, read, write }
 /// Every route this listener serves. One row per route in [_classify], and the
 /// subject of [_route]'s exhaustive switch: adding a route is adding an arm
 /// there, and that arm cannot compile without a lane here.
-enum _Route { ping, pair, hello, subtrees, revoke, file, blob }
+enum _Route { ping, pair, hello, revoke, file, blob }
 
 /// HTTP server for sync, listening on a tailcat tunneled socket.
 ///
@@ -212,24 +215,33 @@ enum _Route { ping, pair, hello, subtrees, revoke, file, blob }
 /// handshake and no certificate pin — those were the transport's redundant
 /// second layer (ADR-0022).
 ///
-/// The blob path is the one route that streams raw bytes; everything else is
-/// gzipped JSON. The pairing route (`/pair`) and the liveness probe
-/// (`/sync/ping`) are the two faces that answer before a session exists — and
-/// the pairing PIN remains the human gate.
+/// Files and blobs stream separately from the WebSocket session. The pairing
+/// route (`/pair`) and the liveness probe (`/sync/ping`) are the two faces that
+/// answer before a session exists — and the pairing PIN remains the human gate.
 class SyncServer {
   SyncServer({
     required this.store,
     required this.handler,
+    this.onDisconnect,
     Duration Function(String path)? deadlineFor,
-  }) : _deadlineForOverride = deadlineFor;
+    Duration? sessionIdleWindow,
+  }) : _deadlineForOverride = deadlineFor,
+       _sessionIdleWindow = sessionIdleWindow ?? kSyncSessionStallWindow;
 
   final SyncStore store;
   final SyncServerHandler handler;
+
+  /// The exact hello instance identifies the session whose socket closed.
+  final void Function(SyncHello hello)? onDisconnect;
 
   /// Test seam for the route budgets: a test that proves the recovery from a
   /// stalled request must not wait a real one out. Production leaves it null
   /// and gets [_defaultDeadlineFor].
   final Duration Function(String path)? _deadlineForOverride;
+
+  /// How long an upgraded WebSocket session may sit idle between frames when no
+  /// HTTP file or blob upload beat is active.
+  final Duration _sessionIdleWindow;
 
   HttpServer? _server;
 
@@ -249,11 +261,17 @@ class SyncServer {
   static const deviceHeader = 'x-cuplivo-device';
   static const tokenHeader = 'x-cuplivo-token';
 
+  final _channels = <String, _SessionChannel>{};
+
   void rememberPeer(SyncPeerRecord peer) {
+    if (_peerSecrets[peer.deviceId] != peer.secret) {
+      _channels.remove(peer.deviceId)?.close();
+    }
     _peerSecrets[peer.deviceId] = peer.secret;
   }
 
   void forgetPeer(String deviceId) {
+    _channels.remove(deviceId)?.close();
     _peerSecrets.remove(deviceId);
   }
 
@@ -289,6 +307,10 @@ class SyncServer {
     final server = _server;
     final listener = _listener;
     _server = null;
+    for (final channel in _channels.values.toList()) {
+      channel.close();
+    }
+    _channels.clear();
     _listener = null;
     if (server != null) await server.close(force: true);
     if (listener != null) {
@@ -315,6 +337,10 @@ class SyncServer {
     // where an unauthenticated `POST /sync/hello` used to be refused — let a
     // stranger's flood of forged requests queue in front of a paired peer's.
     var writeTail = Future<void>.value();
+    void enqueue(Future<void> Function() work) {
+      writeTail = writeTail.then((_) => work());
+    }
+
     await for (final request in server) {
       final admission = SyncAdmission(budget: _deadlineFor(request.uri.path));
       final lane = _laneOf(request);
@@ -339,6 +365,12 @@ class SyncServer {
         });
         continue;
       }
+      if (peer != null &&
+          request.uri.path == SyncFrame.path &&
+          WebSocketTransformer.isUpgradeRequest(request)) {
+        unawaited(_upgrade(server, request, peer, enqueue));
+        continue;
+      }
       if (lane == _Lane.ping) {
         // Idempotent, no session state, bounded concurrency: safe beside the
         // lanes. A probe queued behind a running session would report the peer
@@ -355,7 +387,7 @@ class SyncServer {
         // other in a ring.
         unawaited(_serveOne(request, peer, admission));
       } else {
-        writeTail = writeTail.then((_) => _serveOne(request, peer, admission));
+        enqueue(() => _serveOne(request, peer, admission));
       }
     }
     await writeTail;
@@ -405,8 +437,8 @@ class SyncServer {
   ///
   /// Classification is by *effect*, not by path: `POST /sync/wsfile` streams a
   /// file this device advertised (a read) while `PUT` on the same path lands one
-  /// (a write), and `GET /sync/hello` writes nothing even though every `POST`
-  /// there installs a session. A method a route does not serve still gets a row
+  /// (a write). WebSocket upgrades leave the HTTP loop before dispatch.
+  /// Each authenticated frame enters the same write queue. A method a route does not serve still gets a row
   /// — on the read lane, where it answers its 405 — so a wrong method can never
   /// queue on the lane it would have taken.
   ///
@@ -419,13 +451,7 @@ class SyncServer {
   static (_Route, _Lane)? _classify(String method, String path) {
     if (path == pingPath) return (_Route.ping, _Lane.ping);
     if (path == '/pair') return const (_Route.pair, _Lane.pair);
-    if (path == '/sync/hello') {
-      return (_Route.hello, method == 'POST' ? _Lane.write : _Lane.read);
-    }
-    if (path == '/sync/subtrees') {
-      final writes = method == 'POST' || method == 'PUT';
-      return (_Route.subtrees, writes ? _Lane.write : _Lane.read);
-    }
+    if (path == SyncFrame.path) return (_Route.hello, _Lane.read);
     if (path == '/sync/revoke') {
       return (_Route.revoke, method == 'POST' ? _Lane.write : _Lane.read);
     }
@@ -600,9 +626,22 @@ class SyncServer {
         // Handled above, before the peer is needed: pairing has no secret yet.
         _safeRespond(request, HttpStatus.notFound, {'error': 'not_found'});
       case _Route.hello:
-        await _handleHello(request, peer, admission);
-      case _Route.subtrees:
-        await _handleSubtrees(request, peer, admission);
+        // A pre-v18 caller gets the existing update-both-devices refusal.
+        if (request.method == 'POST') {
+          await admission.io(() => request.drain<void>());
+          _respondJson(
+            request,
+            HttpStatus.conflict,
+            const SyncHelloRefusal(
+              SyncRefusalReason.protocolUnknown,
+              'WebSocket required',
+            ).toJson(),
+          );
+        } else {
+          _safeRespond(request, HttpStatus.methodNotAllowed, {
+            'error': 'upgrade_required',
+          });
+        }
       case _Route.revoke:
         await _handleRevoke(request, peer, admission);
       case _Route.file:
@@ -711,36 +750,28 @@ class SyncServer {
     _respondJson(request, HttpStatus.ok, answer.toJson());
   }
 
-  Future<void> _handleHello(
+  Future<void> _upgrade(
+    HttpServer server,
     HttpRequest request,
-    String peerDeviceId,
-    SyncAdmission admission,
+    String peer,
+    void Function(Future<void> Function()) enqueue,
   ) async {
-    if (request.method != 'POST') {
-      _safeRespond(request, HttpStatus.methodNotAllowed, {
-        'error': 'post_only',
-      });
-      return;
+    try {
+      final socket = await WebSocketTransformer.upgrade(
+        request,
+        maxPayloadLength: SyncFrame.maxBytes,
+      );
+      if (_server != server || _authenticatedPeer(request) != peer) {
+        socket.close().ignore();
+        return;
+      }
+      _channels.remove(peer)?.close();
+      final channel = _SessionChannel(this, peer, socket, enqueue);
+      _channels[peer] = channel;
+      channel.start();
+    } catch (_) {
+      // The HTTP connection may have gone away during the upgrade.
     }
-    final body = await _readJson(
-      request,
-      admission,
-      maxBytes: kSyncMaxBodyBytes,
-    );
-    if (body == null) {
-      _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_json'});
-      return;
-    }
-    final result = await handler.handleHello(
-      peerDeviceId,
-      SyncHello.fromJson(body),
-      admission: admission,
-    );
-    if (result is SyncHelloRefusal) {
-      _respondJson(request, HttpStatus.conflict, result.toJson());
-      return;
-    }
-    _respondJson(request, HttpStatus.ok, (result as SyncHello).toJson());
   }
 
   /// One blob, in either direction.
@@ -823,22 +854,28 @@ class SyncServer {
       });
       return;
     }
-    final landed = await handler.handlePutBlob(
-      peerDeviceId,
-      hash,
-      kind: kind,
-      key: key,
-      size: size,
-      // The body is the one await here that can hang forever: a peer that sends
-      // a length and then stops arriving. Wrapped so the handler's own read
-      // throws at the budget instead of holding the lane.
-      body: admission.ioStream(request),
-      admission: admission,
-    );
-    await _respondNoContent(
-      request,
-      landed ? HttpStatus.noContent : HttpStatus.notFound,
-    );
+    final channel = _channels[peerDeviceId];
+    channel?.beginExternalBeat();
+    try {
+      final landed = await handler.handlePutBlob(
+        peerDeviceId,
+        hash,
+        kind: kind,
+        key: key,
+        size: size,
+        // The body is the one await here that can hang forever: a peer that
+        // sends a length and then stops arriving. Wrapped so the handler's own
+        // read throws at the budget instead of holding the lane.
+        body: admission.ioStream(request),
+        admission: admission,
+      );
+      await _respondNoContent(
+        request,
+        landed ? HttpStatus.noContent : HttpStatus.notFound,
+      );
+    } finally {
+      channel?.endExternalBeat();
+    }
   }
 
   /// One file, in either direction.
@@ -940,19 +977,25 @@ class SyncServer {
       });
       return;
     }
-    final landed = await handler.handlePutFile(
-      peerDeviceId,
-      kind,
-      rootId,
-      relPath,
-      size: size,
-      body: admission.ioStream(request),
-      admission: admission,
-    );
-    await _respondNoContent(
-      request,
-      landed ? HttpStatus.noContent : HttpStatus.notFound,
-    );
+    final channel = _channels[peerDeviceId];
+    channel?.beginExternalBeat();
+    try {
+      final landed = await handler.handlePutFile(
+        peerDeviceId,
+        kind,
+        rootId,
+        relPath,
+        size: size,
+        body: admission.ioStream(request),
+        admission: admission,
+      );
+      await _respondNoContent(
+        request,
+        landed ? HttpStatus.noContent : HttpStatus.notFound,
+      );
+    } finally {
+      channel?.endExternalBeat();
+    }
   }
 
   /// One header's base64url-decoded UTF-8 value, or null when it is absent or
@@ -1008,50 +1051,6 @@ class SyncServer {
         await request.response.close().timeout(const Duration(seconds: 5));
       } catch (_) {}
     }
-  }
-
-  Future<void> _handleSubtrees(
-    HttpRequest request,
-    String peerDeviceId,
-    SyncAdmission admission,
-  ) async {
-    if (request.method == 'PUT') {
-      final body = await _readJson(
-        request,
-        admission,
-        maxBytes: kSyncMaxBodyBytes,
-      );
-      if (body == null) {
-        _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_json'});
-        return;
-      }
-      final ack = await handler.handleApplySubtrees(
-        peerDeviceId,
-        SyncDeltaBatch.fromJson(body),
-        admission: admission,
-      );
-      _respondJson(request, HttpStatus.ok, ack.toJson());
-      return;
-    }
-    if (request.method == 'POST') {
-      final body = await _readJson(
-        request,
-        admission,
-        maxBytes: kSyncMaxBodyBytes,
-      );
-      if (body == null) {
-        _safeRespond(request, HttpStatus.badRequest, {'error': 'bad_json'});
-        return;
-      }
-      final batch = await handler.handleFetchSubtrees(
-        peerDeviceId,
-        SyncFetchRequest.fromJson(body),
-        admission: admission,
-      );
-      _respondJson(request, HttpStatus.ok, batch.toJson());
-      return;
-    }
-    _safeRespond(request, HttpStatus.methodNotAllowed, {'error': 'bad_method'});
   }
 
   /// Unpair propagation. The auth gate already proved the caller holds the

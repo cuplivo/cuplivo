@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:Cuplivo/core/services/sync/sync_admission.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_socket.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,10 +43,19 @@ void main() {
   });
 
   /// Starts a real listener on loopback and remembers [peerId] as paired.
-  Future<SyncServer> startServer({_RecordingHandler? recording}) async {
+  Future<SyncServer> startServer({
+    _RecordingHandler? recording,
+    void Function(SyncHello hello)? onDisconnect,
+    Duration? sessionIdleWindow,
+  }) async {
     final active = recording ?? handler;
     final directory = await Directory.systemTemp.createTemp('sync-server-');
-    final server = SyncServer(store: SyncStore(directory), handler: active);
+    final server = SyncServer(
+      store: SyncStore(directory),
+      handler: active,
+      onDisconnect: onDisconnect,
+      sessionIdleWindow: sessionIdleWindow,
+    );
     final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     await server.start(listener);
     // After start(): it reloads the peer set from the store, so a record
@@ -241,21 +252,220 @@ void main() {
       expect(handler.hellos, isEmpty);
     });
 
-    test('a paired caller reaches the handler and gets a hello back', () async {
+    Future<WebSocket> connect(
+      SyncServer server, {
+      String secret = peerSecret,
+    }) => WebSocket.connect(
+      'ws://127.0.0.1:${server.port}${SyncFrame.path}',
+      headers: {
+        SyncServer.deviceHeader: peerId,
+        SyncServer.tokenHeader: secret,
+      },
+    );
+
+    test('an old HTTP hello can only request an upgrade', () async {
       final server = await startServer();
       final response = await postJson(
         client(),
         server.port,
-        '/sync/hello',
-        _helloBody(),
+        SyncFrame.path,
+        _helloBody()..['protocolVersion'] = 17,
         authenticateRequest: true,
       );
-      final body = await readJson(response);
+      expect(response.statusCode, HttpStatus.conflict);
+      expect(
+        (await readJson(response))?['reason'],
+        SyncRefusalReason.protocolUnknown.wire,
+      );
+      expect(handler.hellos, isEmpty);
+    });
 
-      expect(response.statusCode, HttpStatus.ok);
-      expect(body?['protocolVersion'], kSyncProtocolVersion);
+    test('the listener authenticates before WebSocket upgrade', () async {
+      final server = await startServer();
+      await expectLater(
+        connect(server, secret: 'wrong'),
+        throwsA(
+          isA<WebSocketException>().having(
+            (e) => e.httpStatusCode,
+            'status',
+            HttpStatus.unauthorized,
+          ),
+        ),
+      );
+      expect(handler.hellos, isEmpty);
+    });
+
+    test('a repeated sequence cannot apply a second page', () async {
+      final server = await startServer();
+      final socket = await connect(server);
+      final frames = StreamIterator<dynamic>(socket);
+      addTearDown(frames.cancel);
+      socket.add(SyncFrame(SyncOperation.hello, 0, _helloBody()).encode());
+      expect(await frames.moveNext(), isTrue);
+      expect(SyncFrame.decode(frames.current).status, HttpStatus.ok);
+      final push = SyncFrame(
+        SyncOperation.push,
+        1,
+        const SyncDeltaBatch([]).toJson(),
+      ).encode();
+      socket.add(push);
+      expect(await frames.moveNext(), isTrue);
+      expect(SyncFrame.decode(frames.current).status, HttpStatus.ok);
+      expect(handler.pushes, 1);
+      socket.add(push);
+      expect(await frames.moveNext(), isFalse);
+      expect(handler.pushes, 1);
+    });
+
+    test('forgetting a pairing closes its upgraded socket', () async {
+      final server = await startServer();
+      final socket = await connect(server);
+      final frames = StreamIterator<dynamic>(socket);
+      addTearDown(frames.cancel);
+      socket.add(SyncFrame(SyncOperation.hello, 0, _helloBody()).encode());
+      expect(await frames.moveNext(), isTrue);
+      expect(handler.hellos, [peerId]);
+      server.forgetPeer(peerId);
+      expect(await frames.moveNext(), isFalse);
+    });
+
+    test('a paired caller reaches the handler and gets a hello back', () async {
+      final server = await startServer();
+      final socket = await connect(server);
+      final channel = SyncSocket(socket);
+      addTearDown(channel.close);
+      final reply = await channel.send(SyncOperation.hello, _helloBody());
+      expect(reply.status, HttpStatus.ok);
+      expect(reply.body['protocolVersion'], kSyncProtocolVersion);
       expect(handler.hellos, [peerId]);
     });
+
+    test(
+      'an idle upgraded socket closes after sessionIdleWindow and calls onDisconnect',
+      () async {
+        final disconnected = Completer<SyncHello>();
+        final server = await startServer(
+          onDisconnect: (hello) {
+            if (!disconnected.isCompleted) disconnected.complete(hello);
+          },
+          sessionIdleWindow: const Duration(milliseconds: 120),
+        );
+        final socket = await connect(server);
+        final channel = SyncSocket(socket);
+        addTearDown(channel.close);
+        final reply = await channel.send(SyncOperation.hello, _helloBody());
+        expect(reply.status, HttpStatus.ok);
+
+        final closedHello = await disconnected.future.timeout(
+          const Duration(seconds: 5),
+        );
+        expect(closedHello.deviceId, peerId);
+      },
+    );
+
+    test(
+      'an active PUT /sync/file holds the idle timer open until fetch arrives',
+      () async {
+        final uploadStarted = Completer<void>();
+        final allowUploadFinish = Completer<void>();
+        final disconnected = <SyncHello>[];
+        final recording = _RecordingHandler(
+          answer: handler.answer,
+          onPutFile: (body) async {
+            uploadStarted.complete();
+            await body.drain<void>();
+            await allowUploadFinish.future;
+            return true;
+          },
+        );
+        final server = await startServer(
+          recording: recording,
+          onDisconnect: disconnected.add,
+          sessionIdleWindow: const Duration(milliseconds: 500),
+        );
+        final socket = await connect(server);
+        final channel = SyncSocket(socket);
+        addTearDown(channel.close);
+
+        expect(
+          (await channel.send(SyncOperation.hello, _helloBody())).status,
+          HttpStatus.ok,
+        );
+        expect(
+          (await channel.send(
+            SyncOperation.push,
+            const SyncDeltaBatch([]).toJson(),
+          )).status,
+          HttpStatus.ok,
+        );
+
+        final http = client();
+        final upload = await http.putUrl(
+          Uri.parse('http://127.0.0.1:${server.port}${SyncServer.filePath}'),
+        );
+        authenticate(upload);
+        upload.headers.set(
+          SyncServer.fileKindHeader,
+          SyncFileRootKind.workspace.wire,
+        );
+        upload.headers.set(
+          SyncServer.fileRootHeader,
+          base64Url.encode(utf8.encode('w1')),
+        );
+        upload.headers.set(
+          SyncServer.fileRelPathHeader,
+          base64Url.encode(utf8.encode('a.txt')),
+        );
+        upload.headers.contentType = ContentType.binary;
+        upload.headers.contentLength = 1;
+        upload.add(const [42]);
+        final uploadResponse = upload.close();
+
+        await uploadStarted.future.timeout(const Duration(seconds: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 750));
+        expect(
+          disconnected,
+          isEmpty,
+          reason: 'an active upload beat must keep the socket alive',
+        );
+
+        allowUploadFinish.complete();
+        final response = await uploadResponse.timeout(
+          const Duration(seconds: 5),
+        );
+        await response.drain<void>();
+        expect(response.statusCode, HttpStatus.noContent);
+
+        final fetched = await channel.send(
+          SyncOperation.fetch,
+          const SyncFetchRequest().toJson(),
+        );
+        expect(fetched.status, HttpStatus.ok);
+      },
+    );
+
+    test(
+      'a refused hello closes the socket without calling onDisconnect',
+      () async {
+        final disconnected = <SyncHello>[];
+        final recording = _RecordingHandler(
+          answer: handler.answer,
+          helloRefusal: const SyncHelloRefusal(SyncRefusalReason.busy, 'busy'),
+        );
+        final server = await startServer(
+          recording: recording,
+          onDisconnect: disconnected.add,
+        );
+        final socket = await connect(server);
+        final frames = StreamIterator<dynamic>(socket);
+        addTearDown(frames.cancel);
+        socket.add(SyncFrame(SyncOperation.hello, 0, _helloBody()).encode());
+        expect(await frames.moveNext(), isTrue);
+        expect(SyncFrame.decode(frames.current).status, HttpStatus.conflict);
+        expect(await frames.moveNext(), isFalse);
+        expect(disconnected, isEmpty);
+      },
+    );
 
     test('an unpaired path answers 404', () async {
       final server = await startServer();
@@ -418,10 +628,12 @@ Map<String, dynamic> _helloBody() => SyncHello(
 /// A handler that answers every route immediately and counts what it was
 /// asked. The routes are what these tests measure, so nothing here blocks.
 class _RecordingHandler implements SyncServerHandler {
-  _RecordingHandler({required this.answer});
+  _RecordingHandler({required this.answer, this.helloRefusal, this.onPutFile});
 
   /// What `/pair` answers; null models a wrong PIN.
   final SyncPairAnswer? answer;
+  final SyncHelloRefusal? helloRefusal;
+  final Future<bool> Function(Stream<List<int>> body)? onPutFile;
 
   final List<SyncPairRequest> pairRequests = [];
   final List<String> hellos = [];
@@ -434,6 +646,7 @@ class _RecordingHandler implements SyncServerHandler {
     required SyncAdmission admission,
   }) async {
     hellos.add(peerDeviceId);
+    if (helloRefusal != null) return helloRefusal!;
     return SyncHello(
       protocolVersion: kSyncProtocolVersion,
       schemaVersion: 5,
@@ -473,7 +686,12 @@ class _RecordingHandler implements SyncServerHandler {
     String peerDeviceId,
     SyncDeltaBatch batch, {
     required SyncAdmission admission,
-  }) async => const SyncApplyAck(applied: 0);
+  }) async {
+    pushes++;
+    return const SyncApplyAck(applied: 0);
+  }
+
+  int pushes = 0;
 
   @override
   Future<File?> handleFetchBlob(
@@ -501,6 +719,7 @@ class _RecordingHandler implements SyncServerHandler {
     required Stream<List<int>> body,
     required SyncAdmission admission,
   }) async {
+    if (onPutFile != null) return onPutFile!(body);
     await body.drain<void>();
     return true;
   }

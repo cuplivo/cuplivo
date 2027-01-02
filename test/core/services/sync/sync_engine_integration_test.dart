@@ -639,6 +639,9 @@ class _LoopbackTransport implements SyncTransport {
   /// (direct, 7 ms) for one no test armed.
   final Map<String, SyncTunnelPath> paths = <String, SyncTunnelPath>{};
 
+  /// The address text of every client created via [httpClientFor], in order.
+  final List<String> openedClients = <String>[];
+
   /// The address text of every dial, in order. A tailcat peer has one route, so
   /// more than one address here is the "tried another candidate" defect.
   final List<String> dialedAddresses = <String>[];
@@ -649,6 +652,7 @@ class _LoopbackTransport implements SyncTransport {
 
   @override
   HttpClient httpClientFor(String address) {
+    openedClients.add(address);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
       // The tunnel is the route: a surrogate host must never be resolved
@@ -2665,6 +2669,24 @@ void main() {
       lessThan(const Duration(seconds: 2)),
       reason: 'a probe must not queue behind a running data beat',
     );
+  });
+
+  test('disconnect releases the responder before the next session', () async {
+    final (a, b) = await pair();
+    final peer = await a.peer(b);
+    final session = a.engine.client.openSession(peer);
+    addTearDown(session.close);
+    final hello = await session.hello(a.hello());
+    expect(hello.hello, isNotNull);
+    expect(b.engine.hasResponderSession(a.identity.deviceId), isTrue);
+    session.close();
+    await _waitUntil(
+      () async => !b.engine.hasResponderSession(a.identity.deviceId),
+      what: 'the closed socket released its responder session',
+    );
+    expect(b.engine.sessionProgress, isEmpty);
+    final next = await a.engine.syncWithPeer(peer);
+    expect(next.success, isTrue, reason: next.summary);
   });
 
   test('a request against a peer that stops answering times out', () async {
@@ -6119,14 +6141,12 @@ void main() {
         SyncRefusalReason.protocolUnknown,
       );
 
-      // The shipped predecessor, not a made-up number: a 16 build speaks the
-      // file plane but its provider rows carry none of the v1.3.11 routing
-      // fields (`balanceMode`, `keyGroups`, `apiProtocol`, `keyGroupId`, pricing
-      // `schedule`), so each side would silently drop the other's routing while
-      // both cards claimed success.
+      // The shipped predecessor, not a made-up number: a 17 build carries
+      // v1.3.11 routing fields but speaks HTTP `/sync/hello` and
+      // `/sync/subtrees` instead of the v18 WebSocket session.
       final predecessor = await a.engine.handleHello(
         b.identity.deviceId,
-        b.hello(protocolVersion: 16),
+        b.hello(protocolVersion: 17),
         admission: a.gate(),
       );
       expect(predecessor, isA<SyncHelloRefusal>());
@@ -7512,6 +7532,96 @@ void main() {
   });
 
   // ---- the blob a peer cannot fetch is pushed to it ----
+
+  test('two image pages share a single reverse dial', () async {
+    final (a, b) = await pair();
+    for (final id in ['first', 'second']) {
+      await _writeBlob(a, 'images/$id.png', id);
+      await _seedConversationWithImage(
+        a,
+        id: id,
+        uri: 'kelivo-file:///images/$id.png',
+      );
+    }
+    final address = (await b.peer(a)).address;
+    final before = _tunnel.dialedAddresses.length;
+    final report = await a.engine.syncWithPeer(await a.peer(b));
+
+    expect(report.success, isTrue, reason: report.summary);
+    for (final id in ['first', 'second']) {
+      expect(await File('${b.dir.path}/images/$id.png').readAsString(), id);
+    }
+    expect(_tunnel.dialedAddresses.skip(before).where((a) => a == address), [
+      address,
+    ]);
+  });
+
+  test(
+    'a settled sync with a shared workspace opens no reverse dial',
+    () async {
+      final (a, b) = await pair();
+      await _putWorkspace(a, id: 'w1', kind: 'managed');
+      await a.putWorkspaceFile('w1', 'src/a.dart', 'aaa', mtimeMs: 1000000);
+      final first = await a.engine.syncWithPeer(await a.peer(b));
+      expect(first.success, isTrue, reason: first.summary);
+      expect(await b.workspaceFileContent('w1', 'src/a.dart'), 'aaa');
+
+      final address = (await b.peer(a)).address;
+      final before = _tunnel.dialedAddresses.length;
+      final settled = await a.engine.syncWithPeer(await a.peer(b));
+      expect(settled.success, isTrue, reason: settled.summary);
+      expect(
+        _tunnel.dialedAddresses.skip(before).where((a) => a == address),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'session outputs and plugin folders pull over one shared reverse dial',
+    () async {
+      final (a, b) = await pair();
+      await _seedConversation(a, id: 'conv-1', contents: ['hi']);
+      await a.putSessionOutput('conv-1', 'x.txt', 'made', mtimeMs: 1000000);
+      await a.putPlugin('cpl-pull', {
+        'plugin.json': jsonEncode({
+          'schema': 1,
+          'id': 'cpl-pull',
+          'name': {'zh': '拉取', 'en': 'Pull'},
+          'description': {'zh': '反向拉取', 'en': 'Pulled'},
+          'version': '0.1.0',
+          'api': 1,
+          'runtime': 'lua',
+          'entry': 'main.lua',
+          'capabilities': ['storage'],
+        }),
+        'main.lua': 'return {}',
+      });
+
+      final address = (await b.peer(a)).address;
+      final clientsBefore = _tunnel.openedClients.length;
+      final urisBefore = _tunnel.dialed.length;
+      final report = await a.engine.syncWithPeer(await a.peer(b));
+
+      expect(report.success, isTrue, reason: report.summary);
+      expect(await b.sessionOutputContent('conv-1', 'x.txt'), 'made');
+      expect(await b.pluginFile('cpl-pull', 'main.lua'), 'return {}');
+      expect(report.sessionFilesPushed, 0);
+      // One shared reverse client and one ping probe across both file roots;
+      // HttpClient may still open parallel sockets for concurrent file pulls
+      // inside cpl-pull (kMaxFileTransfersInFlight).
+      expect(
+        _tunnel.openedClients.skip(clientsBefore).where((a) => a == address),
+        [address],
+      );
+      expect(
+        _tunnel.dialed
+            .skip(urisBefore)
+            .where((u) => u.path == SyncServer.pingPath),
+        hasLength(1),
+      );
+    },
+  );
 
   test(
     'a peer that cannot be dialled back has its image pushed to the responder',
@@ -9183,6 +9293,7 @@ void main() {
     await _seedConversation(a, id: 'conv-a', contents: ['hello from a']);
 
     final seen = <SyncSessionPhase>[];
+    final answers = <bool>[];
     late final SyncEngine engine;
     engine = SyncEngine(
       identity: a.identity,
@@ -9191,16 +9302,24 @@ void main() {
       transport: _tunnel,
       onStateChanged: () {
         final progress = engine.sessionProgress[b.identity.deviceId];
-        if (progress != null) seen.add(progress.phase);
+        if (progress != null) {
+          seen.add(progress.phase);
+          answers.add(progress.peerAnswered);
+        }
       },
     );
 
     final report = await engine.syncWithPeer(await a.peer(b));
 
     expect(report.success, isTrue);
+    final exchange = seen.indexOf(SyncSessionPhase.exchanging);
+    expect(exchange, greaterThan(0));
+    expect(answers.take(exchange), everyElement(isFalse));
+    expect(answers.skip(exchange), everyElement(isTrue));
     expect(
       seen,
       containsAllInOrder([
+        SyncSessionPhase.preparing,
         SyncSessionPhase.connecting,
         SyncSessionPhase.exchanging,
         SyncSessionPhase.sending,

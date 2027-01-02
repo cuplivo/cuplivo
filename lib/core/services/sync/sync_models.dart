@@ -162,7 +162,13 @@ import 'workspace_path_key.dart';
 /// the row without them and write its own copy back on a later edit, silently
 /// dropping the other device's routing. Both ends move together: the hello
 /// handler refuses a v16 peer instead of half-speaking to it.
-const int kSyncProtocolVersion = 17;
+///
+/// v18: authenticated WebSocket session at `GET /sync/hello` inside the tailcat
+/// tunnel carrying sequenced `hello`, `push` and `fetch` binary frames. Pairing,
+/// revocation, presence probes and streaming file/blob transfers keep their HTTP
+/// routes inside the same tunnel. A v17 HTTP hello caller is refused so both
+/// ends upgrade together.
+const int kSyncProtocolVersion = 18;
 
 /// Wall-clock divergence (milliseconds) beyond which a session report carries
 /// a clock-skew warning. Kerberos-style tolerance: below it, LWW comparisons

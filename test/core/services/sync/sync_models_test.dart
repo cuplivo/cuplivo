@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The wire shapes that changed with the tailcat takeover (protocol 12), the
 /// held-row split (protocol 13), the second file root (protocol 14), the
-/// plugin folder's move onto the file plane (protocol 16) and routed models /
-/// key groups (protocol 17), and the failure vocabulary that lost its endpoint
-/// member.
+/// plugin folder's move onto the file plane (protocol 16), routed models / key
+/// groups (protocol 17), and the WebSocket session (protocol 18), and the
+/// failure vocabulary that lost its endpoint member.
 ///
 /// Only the connection-layer shapes moved in v12: the hello no longer advertises
 /// a listener port or candidate network addresses, and the pairing request
@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// content bodies (manifests, batches, pages) are unchanged.
 void main() {
   group('protocol version', () {
-    test('is 17', () {
+    test('is 18', () {
       // Both ends move together: the hello handler refuses any other value, so
       // this number and the copy that tells the user to update both devices are
       // the same promise. 12 removed the LAN layer; 13 split the held list; 14
@@ -24,8 +24,9 @@ void main() {
       // 16 moved them onto the file plane, so a 15 peer is refused; 17 carries
       // routed models and key groups in the provider row family
       // (`balanceMode`, `keyGroups`, `apiProtocol`, `keyGroupId`, pricing
-      // `schedule`), so a 16 peer is refused too.
-      expect(kSyncProtocolVersion, 17);
+      // `schedule`), so a 16 peer is refused too; 18 upgrades hello, push and
+      // fetch to a sequenced WebSocket session, so a 17 peer is refused too.
+      expect(kSyncProtocolVersion, 18);
     });
   });
 

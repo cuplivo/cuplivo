@@ -8,6 +8,7 @@ import 'package:Cuplivo/core/services/sync/sync_identity.dart';
 import 'package:Cuplivo/core/services/sync/sync_limits.dart';
 import 'package:Cuplivo/core/services/sync/sync_models.dart';
 import 'package:Cuplivo/core/services/sync/sync_server.dart';
+import 'package:Cuplivo/core/services/sync/sync_socket.dart';
 import 'package:Cuplivo/core/services/sync/sync_store.dart';
 import 'package:Cuplivo/core/services/sync/sync_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,7 +107,10 @@ void main() {
     final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
     addTearDown(socket.destroy);
     socket.write(
-      'PUT /sync/subtrees HTTP/1.1\r\n'
+      'PUT /sync/file HTTP/1.1\r\n'
+      '${SyncServer.fileKindHeader}: ${SyncFileRootKind.workspace.wire}\r\n'
+      '${SyncServer.fileRootHeader}: cm9vdA==\r\n'
+      '${SyncServer.fileRelPathHeader}: ZmlsZQ==\r\n'
       'Host: 127.0.0.1\r\n'
       '${SyncServer.deviceHeader}: $peerId\r\n'
       '${SyncServer.tokenHeader}: $secret\r\n'
@@ -120,6 +124,25 @@ void main() {
     // dispatch to have happened before the observation starts.
     await Future<void>.delayed(const Duration(milliseconds: 120));
     return socket;
+  }
+
+  Future<int> sendHello(SyncServer server, _RecordingHandler handler) async {
+    final socket = await WebSocket.connect(
+      'ws://127.0.0.1:${server.port}${SyncFrame.path}',
+      headers: {
+        SyncServer.deviceHeader: peerId,
+        SyncServer.tokenHeader: secret,
+      },
+    );
+    final channel = SyncSocket(socket);
+    try {
+      return (await channel.send(
+        SyncOperation.hello,
+        handler.helloBody(),
+      )).status;
+    } finally {
+      channel.close();
+    }
   }
 
   HttpClient client() {
@@ -228,15 +251,9 @@ void main() {
     final server = await startServer(handler, deadline: null);
     await holdWriteLane(server.port);
 
-    final http = client();
-    final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-    );
-    authenticate(request);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode(handler.helloBody()));
+    final pending = sendHello(server, handler);
     await expectLater(
-      request.close().timeout(const Duration(milliseconds: 600)),
+      pending.timeout(const Duration(milliseconds: 600)),
       throwsA(isA<TimeoutException>()),
       reason: 'a write beat holds the lane until it finishes',
     );
@@ -270,24 +287,14 @@ void main() {
     );
     final holder = await holdWriteLane(server.port);
 
-    final http = client();
-    final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-    );
-    authenticate(request);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode(handler.helloBody()));
-    // Not awaited: it is queued, and the lane is held.
-    final pending = request.close();
-
+    final pending = sendHello(server, handler);
     // Outlive the hello's budget by a margin, then let the lane go.
     await Future<void>.delayed(const Duration(milliseconds: 700));
     holder.destroy();
 
     final response = await pending.timeout(const Duration(seconds: 5));
-    await response.drain<void>();
 
-    expect(response.statusCode, HttpStatus.gatewayTimeout);
+    expect(response, HttpStatus.gatewayTimeout);
     expect(
       handler.hellos,
       0,
@@ -308,18 +315,8 @@ void main() {
       deadline: const Duration(milliseconds: 300),
     );
 
-    final http = client();
-    final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-    );
-    authenticate(request);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode(handler.helloBody()));
-
-    final response = await request.close().timeout(const Duration(seconds: 5));
-    await response.drain<void>();
-
-    expect(response.statusCode, HttpStatus.gatewayTimeout);
+    final response = await sendHello(server, handler);
+    expect(response, HttpStatus.gatewayTimeout);
     // The 504 is written from the server's own deadline, so the handler's
     // observation of the same loss may land a turn later: poll for it instead
     // of assuming the two callbacks ran in one order.
@@ -446,17 +443,7 @@ void main() {
     await blob.drain<void>();
     expect(blob.statusCode, HttpStatus.notFound);
 
-    final hello = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-    );
-    authenticate(hello);
-    hello.headers.contentType = ContentType.json;
-    hello.write(jsonEncode(handler.helloBody()));
-    final helloResponse = await hello.close().timeout(
-      const Duration(seconds: 5),
-    );
-    await helloResponse.drain<void>();
-    expect(helloResponse.statusCode, HttpStatus.ok);
+    expect(await sendHello(server, handler), HttpStatus.ok);
     expect(handler.hellos, 1);
 
     handler.pairGate!.complete();
@@ -505,25 +492,16 @@ void main() {
     );
     final holder = await holdWriteLane(server.port);
 
-    final http = client();
-    final request = await http.postUrl(
-      Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-    );
-    authenticate(request);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode(handler.helloBody()));
-    final pending = request.close();
-
+    final pending = sendHello(server, handler);
     // Spend most of the hello's budget while it waits, then let it run.
     await Future<void>.delayed(const Duration(milliseconds: 450));
     holder.destroy();
     final watch = Stopwatch()..start();
     final response = await pending.timeout(const Duration(seconds: 5));
-    await response.drain<void>();
     watch.stop();
 
     expect(
-      response.statusCode,
+      response,
       HttpStatus.gatewayTimeout,
       reason: '400 ms of work does not fit in the ~150 ms the wait left',
     );
@@ -712,32 +690,19 @@ void main() {
       handler,
       deadlineFor: (_) => const Duration(milliseconds: 300),
     );
-    final http = client();
-
-    Future<HttpClientResponse> hello() async {
-      final request = await http.postUrl(
-        Uri.parse('http://127.0.0.1:${server.port}/sync/hello'),
-      );
-      authenticate(request);
-      request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(handler.helloBody()));
-      return request.close();
-    }
-
+    Future<int> hello() => sendHello(server, handler);
     final first = hello();
     await _waitUntil(
       () => handler.hellos == 1,
       what: 'the first hello reached the handler',
     );
     final firstResponse = await first;
-    await firstResponse.drain<void>();
-    expect(firstResponse.statusCode, HttpStatus.gatewayTimeout);
+    expect(firstResponse, HttpStatus.gatewayTimeout);
 
     // The lane admits the next write while the abandoned one is still inside its
     // handler — the overlap, measured rather than assumed.
     final second = await hello();
-    await second.drain<void>();
-    expect(second.statusCode, HttpStatus.ok);
+    expect(second, HttpStatus.ok);
 
     // One handler committed, and it was the live one.
     expect(handler.commits, [true]);
@@ -876,9 +841,7 @@ void main() {
     // every other test in this file, because they only exercise the routes they
     // care about.
     final cases = <(String, String, bool)>[
-      ('POST', '/sync/hello', true),
-      ('PUT', '/sync/subtrees', true),
-      ('POST', '/sync/subtrees', true),
+      ('POST', '/sync/hello', false),
       ('POST', '/sync/revoke', true),
       ('PUT', SyncServer.filePath, true),
       ('PUT', '${SyncServer.blobPathPrefix}$blobHash', true),

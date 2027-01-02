@@ -71,7 +71,15 @@ void main() {
         first,
         throwsA(isA<PluginHostException>()),
       );
+      // Creating the platform view is not guaranteed to have completed by the
+      // time viewFor returns. Wait for the stalled first run itself before
+      // replacing the engine, or the replacement's start becomes the stalled
+      // one instead.
+      for (var frame = 0; frame < 20 && platform.runs == 0; frame++) {
+        await tester.pump();
+      }
       expect(platform.headless, isNotNull);
+      expect(platform.runs, 1);
       PluginPageEngines.instance.unmount(key);
       PluginPageEngines.instance.claim(key, 'new-host');
       final second = await PluginPageEngines.instance.viewFor(key);

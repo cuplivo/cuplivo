@@ -61,6 +61,9 @@ void main() {
       });
       final key = PluginRuntimeKey.plugin('cpl-replaced');
       var dropped = 0;
+      // This drives the real registry path with a fake platform. The Linux CI
+      // host has no embedded WebView, so open the mount seam explicitly.
+      PluginPageEngines.instance.mountable = true;
       PluginPageEngines.instance.onPageDropped = (_) => dropped++;
       PluginPageEngines.instance.mountTimeout = const Duration(seconds: 5);
 

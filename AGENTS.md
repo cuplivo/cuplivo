@@ -455,6 +455,22 @@ data under `<appData>/plugins/<id>/`.
   painted in a panel on desktop (the side panel's tab, or the settings pane) and
   pushed as a route on a phone; a panel never reloads a document it already
   holds.
+- **A page's recovery is foreground-scoped; explicit refresh is an owner
+  operation.** A WebView renderer drop while the app is backgrounded or the page
+  is hidden is a pending remount, not a failure, and must not consume the
+  recovery budget; pause the engine in background and rebuild only while the
+  page is visible and the app resumed. A terminal failure may rebuild once per
+  foreground entry — never loop or auto-retry a duplicate claim. Do not implement
+  refresh with `PluginWebClient.stopInstance` or `PluginPageEngines.unmount`:
+  those tear down a live runtime and announce a drop to every host for the key.
+  Unmount the old `PluginPageView` first, then use `PluginPages.reload`
+  (cancelWaits → unmount → stop, pins retained).
+- **Plugin registry tests must open the mount seam on Linux CI.** CI's Linux
+  host has no embedded WebView, so a test that drives the real
+  `PluginPageEngines.viewFor` path must set `mountable = true`; a Windows-local
+  pass can hide a test that never created a platform view. When replacing a
+  starting engine, wait for the fake headless run to begin (`platform.runs > 0`)
+  before unmounting: `viewFor` can return before that.
 - **Bundled JavaScript is tested outside `flutter test`.** `pr-check.yml` runs
   `node tool/plugins/othello_rules_test.mjs` and
   `node tool/plugins/othello_page_test.mjs` against the shipped sample; run them

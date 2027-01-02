@@ -56,6 +56,7 @@
 | #1187-A | 槽位刷新作用域 | **A｜按作用域分流**（clarity-myazmt1d-17d97c）：`contributes.slots[].scope` 取 `"conversation"`（默认）或 `"global"`；global 不收会话 id/标题、切会话不重渲染/不 loading；内置用量与 hello 样例改 global | `plugin_manifest.dart`、`plugin_summary.dart`、`plugin_provider.dart`、`plugin_footer_slot.dart`/`plugin_slot_strip.dart`；`chat-slots.md`；`rounds/i1187-conversation-slots.md` |
 | Device-Name | 局域网配对里那台设备叫什么 | **A′｜本机取真名，hello 镜像给对端**（判 revise 后选定）：不做改名入口，对端名字用已有的重命名 | `sync_device_name.dart`、`sync_identity.dart` 的 heal、`sync_engine.dart` 的 `_refreshPeerName`；`design/device-name/` |
 | Sync-Provider | provider 行的冲突，以及「被拒也算收下」 | **待定**：普查后重开（把本机运行状态搬出这一行 vs 按字段三方合并），用户「之后再考虑」 | `design/sync-provider-merge/` 的 a/b/b2/b3/b4 |
+| Plugin-Page-Recovery | 插件页退后台后落入「有问题」 | **A′｜常驻刷新 + 前台恢复 + 错误态自动重建一次**（判 revise 后选定，`clarity-mydaf3vq-20823a`）：标准主题刷新按钮，加载只转圈，失败只显示加粗「有问题」；每次回到前台的终局失败只自动试一次 | `plugin_panel_page.dart`、`plugin_page_view.dart`、`plugin_pages.dart`、`plugin_page_engines.dart`；稿 `rounds/plugin-page-refresh-a2.html`；对应测试 |
 
 ## 轮 1｜沙箱后端取「真 WASM」，引擎 = wasd
 

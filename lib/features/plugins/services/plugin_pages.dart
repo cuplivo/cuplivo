@@ -113,9 +113,7 @@ class PluginPages {
     // conversation, or the page being dropped), never on a surface leaving.
     if (pins.isNotEmpty) return;
     _pins.remove(key);
-    cancelWaits?.call(key, reason);
-    unmount?.call(key);
-    await stop?.call(key);
+    await _teardown(key, reason);
   }
 
   /// Ends every page of [conversationId]. Used when the conversation itself goes
@@ -129,9 +127,7 @@ class PluginPages {
         .toList(growable: false);
     for (final key in keys) {
       _pins.remove(key);
-      cancelWaits?.call(key, reason);
-      unmount?.call(key);
-      await stop?.call(key);
+      await _teardown(key, reason);
     }
   }
 
@@ -146,6 +142,22 @@ class PluginPages {
     String reason = 'the page was released',
   }) async {
     if (isPinned(key)) return;
+    await _teardown(key, reason);
+  }
+
+  /// Rebuilds one page without releasing its references.
+  ///
+  /// The same ordered teardown as the last reference leaving — blocked calls
+  /// first, then the engine, then the runtime — but the surfaces still holding
+  /// the page keep their pins, so the fresh runtime that follows stays owned.
+  Future<void> reload(
+    PluginRuntimeKey key, {
+    String reason = 'the page was refreshed',
+  }) => _teardown(key, reason);
+
+  /// The one ordered teardown: a blocked `wait` is answered first, the native
+  /// view is disposed next, and the document runtime stops last.
+  Future<void> _teardown(PluginRuntimeKey key, String reason) async {
     cancelWaits?.call(key, reason);
     unmount?.call(key);
     await stop?.call(key);

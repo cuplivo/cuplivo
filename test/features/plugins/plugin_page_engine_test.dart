@@ -50,6 +50,71 @@ void main() {
     expect(dropped, 1);
   });
 
+  testWidgets(
+    'a stale start failure does not drop the engine that replaced it',
+    (tester) async {
+      final previous = InAppWebViewPlatform.instance;
+      final platform = _FakePluginPlatform(stallFirst: true);
+      InAppWebViewPlatform.instance = platform;
+      addTearDown(() {
+        if (previous != null) InAppWebViewPlatform.instance = previous;
+      });
+      final key = PluginRuntimeKey.plugin('cpl-replaced');
+      var dropped = 0;
+      PluginPageEngines.instance.onPageDropped = (_) => dropped++;
+      PluginPageEngines.instance.mountTimeout = const Duration(seconds: 5);
+
+      // The first engine never gets a controller. Its host replaces it before
+      // the disposed engine's start future fails.
+      final first = PluginPageEngines.instance.viewFor(key);
+      final firstFailed = expectLater(
+        first,
+        throwsA(isA<PluginHostException>()),
+      );
+      expect(platform.headless, isNotNull);
+      PluginPageEngines.instance.unmount(key);
+      PluginPageEngines.instance.claim(key, 'new-host');
+      final second = await PluginPageEngines.instance.viewFor(key);
+      await firstFailed;
+
+      expect(dropped, 0, reason: 'the stale failure is not the current engine');
+      expect(PluginPageEngines.instance.isClaimed(key), isTrue);
+      expect(PluginPageEngines.instance.mountedKeys, contains(key));
+      expect(second.isDisposed, isFalse);
+    },
+  );
+
+  test(
+    'a stale hook failure does not drop the engine that replaced it',
+    () async {
+      final key = PluginRuntimeKey.plugin('cpl-theme');
+      var dropped = 0;
+      PluginPageEngines.instance.onPageDropped = (_) => dropped++;
+      PluginPageEngines.instance.mountTimeout = const Duration(seconds: 5);
+      final first = Completer<PluginPageEngine>();
+      final replacement = _RecordingEngine();
+      var calls = 0;
+      PluginPageEngines.instance.debugCreateEngine = (key, onTerminated) {
+        calls++;
+        return calls == 1
+            ? first.future
+            : Future<PluginPageEngine>.value(replacement);
+      };
+
+      final firstView = PluginPageEngines.instance.viewFor(key);
+      final firstFailed = expectLater(firstView, throwsA(isA<StateError>()));
+      PluginPageEngines.instance.unmount(key);
+      final second = await PluginPageEngines.instance.viewFor(key);
+      first.completeError(StateError('stale start'));
+      await firstFailed;
+
+      expect(dropped, 0, reason: 'the newer attempt is still the current one');
+      expect(identical(second, replacement), isTrue);
+      expect(second.isDisposed, isFalse);
+      expect(PluginPageEngines.instance.mountedKeys, contains(key));
+    },
+  );
+
   test('without an engine the registry refuses at once, never hangs', () async {
     PluginPageEngines.instance.mountable = false;
     await expectLater(
@@ -271,8 +336,12 @@ final class _HangingEngine extends PluginPageEngine {
 /// The smallest platform that can drive one headless page: it delivers the
 /// empty document's stop, then a `loadData` stop without a start.
 class _FakePluginPlatform extends InAppWebViewPlatform {
+  _FakePluginPlatform({this.stallFirst = false});
+
+  final bool stallFirst;
   _FakePluginHeadless? headless;
   int loads = 0;
+  int runs = 0;
 
   @override
   PlatformHeadlessInAppWebView createPlatformHeadlessInAppWebView(
@@ -312,6 +381,7 @@ class _FakePluginHeadless extends PlatformHeadlessInAppWebView {
   @override
   Future<void> run() async {
     _running = true;
+    if (platform.stallFirst && platform.runs++ == 0) return;
     params.onWebViewCreated!(_wrapper(controller));
     // The empty document every new WebView owns.
     params.onLoadStop!(_wrapper(controller), WebUri('about:blank'));

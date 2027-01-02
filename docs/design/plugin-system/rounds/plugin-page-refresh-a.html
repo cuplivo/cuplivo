@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案 A · 有问题时自动重建一次</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#fff; --ink:#1b2030; --muted:#5b6476; --line:#e2e6ef;
+    --accent:#2f6bff; --accent-soft:#eaf0ff; --ok:#1d7a4d; --ok-soft:#e8f5ee;
+    --warn:#9a5b00; --warn-soft:#fff4e2; --bad:#b42318; --bad-soft:#fdecea;
+    --soft:#f0f3fa; --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 14px 44px;background:var(--bg);color:var(--ink);
+    font:14px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:980px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+  .badge{display:inline-flex;align-items:center;font-size:12px;font-weight:700;
+    letter-spacing:.04em;color:var(--accent);background:var(--accent-soft);
+    border:1px solid #cfdcff;border-radius:999px;padding:3px 10px}
+  .badge.recommend{color:#fff;background:var(--accent);border-color:var(--accent)}
+  h1{font-size:clamp(21px,4.4vw,30px);line-height:1.25;margin:6px 0 8px;letter-spacing:-.01em}
+  .lead{margin:0 0 22px;color:var(--muted);max-width:78ch}
+  h2{font-size:16px;margin:26px 0 10px}
+  p{margin:0 0 10px}
+  code{font-family:var(--mono);font-size:.92em;background:var(--soft);border-radius:4px;padding:1px 4px}
+  .phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin:16px 0 8px}
+  .phone-box{min-width:0}
+  .phone{width:100%;max-width:310px;margin:0 auto;border:7px solid #111827;border-radius:30px;
+    background:#f8fafc;overflow:hidden;box-shadow:0 8px 22px rgba(17,24,39,.12)}
+  .status{height:26px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 16px;background:#f8fafc;font-size:10px;font-weight:700;color:#111827}
+  .status .dots{display:flex;gap:3px;align-items:center}
+  .status .dot{width:6px;height:6px;border-radius:50%;background:#111827}
+  .appbar{height:56px;display:flex;align-items:center;gap:6px;padding:0 8px 0 6px;
+    background:#f8fafc;border-bottom:1px solid #e6eaf2}
+  .back{width:40px;height:40px;display:grid;place-items:center;flex:0 0 40px}
+  .back svg{width:20px;height:20px;stroke:#111827;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .title{flex:1;min-width:0;font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .refresh{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:0 0 40px;
+    background:var(--accent-soft);border:1px solid #d5e0ff}
+  .refresh svg{width:19px;height:19px;stroke:var(--accent);stroke-width:2.1;fill:none;
+    stroke-linecap:round;stroke-linejoin:round}
+  .page{min-height:395px;padding:16px 14px 22px;background:
+    radial-gradient(circle at 100% 0%,#eef3ff 0,transparent 45%),#f8fafc}
+  .kicker{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#70809d;margin-bottom:4px}
+  .h{font-size:22px;font-weight:750;letter-spacing:-.02em;margin:0 0 10px}
+  .sub{font-size:12px;color:#6b7890;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid #e4e9f2;border-radius:14px;padding:12px 13px;margin-bottom:9px;
+    display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 2px rgba(17,24,39,.03)}
+  .stat .label{font-size:12px;color:#63708a}
+  .stat .num{font-size:20px;font-weight:750;color:var(--accent)}
+  .words{display:flex;flex-wrap:wrap;gap:6px}
+  .word{font-size:12px;background:#fff;border:1px solid #e4e9f2;border-radius:999px;padding:4px 9px;color:#455166}
+  .broken{min-height:395px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:12px;background:#f8fafc;padding:22px;text-align:center}
+  .broken .label{font-size:14px;font-weight:650;color:#303a4d}
+  .broken .hint{font-size:12px;color:#7a869b;max-width:220px}
+  .auto-chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:650;
+    color:var(--accent);background:var(--accent-soft);border:1px solid #d5e0ff;border-radius:999px;padding:5px 10px}
+  .spinner{width:14px;height:14px;border:2px solid #b8c8f8;border-top-color:var(--accent);border-radius:50%}
+  .caption{font-size:12.5px;color:var(--muted);text-align:center;max-width:340px;margin:10px auto 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}body{padding:20px 12px 36px}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .card h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  ul{margin:0;padding-left:18px}li{margin:0 0 6px}li:last-child{margin-bottom:0}
+  .callout{border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;
+    padding:10px 12px;margin:12px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .tag.ok{color:var(--ok);background:var(--ok-soft)}
+  .tag.bad{color:var(--bad);background:var(--bad-soft)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--soft)}
+  tr:last-child td{border-bottom:0}
+  .foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .k{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="badge recommend">推荐 · 方案 A</span>
+    <span class="badge">根因修复</span>
+    <span class="badge">自动重建一次</span>
+  </header>
+
+  <h1>A：修好后台恢复，并在“有问题”出现后自动重建一次</h1>
+  <p class="lead">
+    标题栏右侧常驻刷新按钮；WebView 在后台被系统回收后，等页面回到前台再重建，不再在后台耗尽恢复机会。
+    如果页面仍落到“有问题”，只自动重建一次；再失败就停在这里，刷新按钮仍在，不会进入无限重载。
+  </p>
+
+  <div class="phones">
+    <div class="phone-box">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div>
+        <div class="appbar">
+          <span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>
+          <span class="title">生词本</span>
+          <span class="refresh" aria-label="重新加载"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+        </div>
+        <div class="page">
+          <div class="kicker">PLUGIN PAGE</div>
+          <div class="h">今天背 12 个词</div>
+          <div class="sub">刷新始终在标题栏右侧，页面正常时也不隐藏。</div>
+          <div class="stat"><span class="label">今日新词</span><span class="num">12</span></div>
+          <div class="stat"><span class="label">待复习</span><span class="num">28</span></div>
+          <div class="words">
+            <span class="word">abandon</span><span class="word">brief</span><span class="word">curious</span>
+            <span class="word">drift</span><span class="word">elaborate</span>
+          </div>
+        </div>
+      </div>
+      <div class="caption">正常时：返回、标题、刷新。按钮不改布局，也不占用页面内容。</div>
+    </div>
+
+    <div class="phone-box">
+      <div class="phone">
+        <div class="status"><span>9:41</span><span class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span></div>
+        <div class="appbar">
+          <span class="back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>
+          <span class="title">生词本</span>
+          <span class="refresh" aria-label="重新加载"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
+        </div>
+        <div class="broken">
+          <div class="label">有问题</div>
+          <div class="hint">回到前台后，自动重建页面一次。成功后回到左侧的正常页面。</div>
+          <span class="auto-chip"><span class="spinner"></span>自动重建 1 次</span>
+        </div>
+      </div>
+      <div class="caption">错误态：先自动重建一次；若仍失败，就留在这里，按钮可随时手动刷新。</div>
+    </div>
+  </div>
+
+  <div class="callout ok">
+    <p><span class="tag ok">你的构想</span>
+    标题栏常驻刷新 + “有问题”自动刷新，两件事都保留。额外加三条护栏：
+    <span class="k">只在回到前台后恢复</span>、<span class="k">每次故障只自动试一次</span>、
+    <span class="k">连续失败不循环</span>。按钮始终是最后兜底。</p>
+  </div>
+
+  <h2>根因在哪里</h2>
+  <div class="callout warn">
+    <p><span class="tag bad">代码路径</span>
+    界面的“有问题”来自 <code>pluginStateBroken</code>。宿主收到 WebView 渲染进程终止后，当前只允许自动重建一次；
+    重建是立即启动的，没有等 App 回到前台。Android 在后台可能再次回收刚重建的渲染进程，第二次终止就把页面打到终局错误态。</p>
+    <p>此外，页面准备失败时也没有任何重试入口——标题栏现在只有返回和标题。常驻刷新同时补上这个缺口。</p>
+    <p>这是根据源码与 Android WebView 回调路径得到的判断；本轮会在测试中钉住这条恢复链，并尽量补真机复现记录。</p>
+  </div>
+
+  <h2>用户会看到什么</h2>
+  <table>
+    <tr><th>场景</th><th>体验</th></tr>
+    <tr><td>短时间退到后台（约 5 分钟）</td><td>页面原样保留；回来不重载、不闪。</td></tr>
+    <tr><td>中等时间，WebView 被系统回收</td><td>回到前台后自动重建一次；从插件自己的 store 恢复页面，不显示“有问题”。</td></tr>
+    <tr><td>重建后仍然失败</td><td>显示“有问题”；自动路径不再循环，右上角刷新按钮可用。</td></tr>
+    <tr><td>用户主动点刷新</td><td>重启该插件页的运行实例并重新加载；插件已保存的数据保留。</td></tr>
+  </table>
+
+  <h2>改什么</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>恢复策略</h3>
+      <ul>
+        <li>页面宿主观察 App 前后台；后台期间不启动重建。</li>
+        <li>回到前台时，如果引擎已死，重建一次并等待文档就绪。</li>
+        <li>一次失败周期内只自动尝试一次；连续失败不形成重载循环。</li>
+        <li>重建成功后才恢复正常体验；失败时保留“有问题”和刷新按钮。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>刷新按钮</h3>
+      <ul>
+        <li>移动端面板路由和桌面插件面板共用的标题栏都显示按钮。</li>
+        <li>使用现有页面所有权入口先释放、再准备，避免第二个宿主争用同一个 WebView。</li>
+        <li>刷新时显示加载态，按钮不可重复点击。</li>
+        <li>行为是重启插件页，不是调用 WebView 的 <code>reload()</code>；未保存的页面内状态会丢失。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <p><span class="tag bad">边界</span>
+    刷新等同于关闭后重新打开插件页：插件已写入 store 的数据还在；页面内存里未保存的状态会丢，正在等待该页回答的工具调用会被取消。
+    侧栏 tab 的标题栏不在这次改动范围内。</p>
+  </div>
+
+  <div class="foot">
+    A 的代价：错误态会触发一次页面重载，未保存的页面状态可能丢失；自动路径必须用测试钉住“只试一次、不循环、不在后台重建”。
+  </div>
+</div>
+</body>
+</html>

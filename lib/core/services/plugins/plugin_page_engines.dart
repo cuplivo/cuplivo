@@ -204,8 +204,10 @@ class PluginPageEngines {
           return engine;
         },
         onError: (Object error) {
-          if (identical(_starting[key], future)) _starting.remove(key);
-          onPageDropped?.call(key);
+          if (identical(_starting[key], future)) {
+            _starting.remove(key);
+            onPageDropped?.call(key);
+          }
           throw error;
         },
       );
@@ -247,18 +249,21 @@ class PluginPageEngines {
       );
       if (!completer.isCompleted) completer.complete(engine);
     } catch (error, stack) {
-      if (identical(_engines[key], engine)) {
+      final current = identical(_engines[key], engine);
+      if (current) {
         _engines.remove(key);
         if (_claims.remove(key) != null) _claimChanged();
+        // A mount timeout is the page going away before it ever started:
+        // anyone waiting on it must hear about it, or the wait tool hangs.
+        // Announce it before the dispose await, so an engine created while
+        // this one is being disposed is never mistaken for the failed one.
+        onPageDropped?.call(key);
       }
       try {
         await engine.dispose();
       } catch (disposeError) {
         debugPrint('${key.id}: engine dispose failed: $disposeError');
       }
-      // A mount timeout is the page going away before it ever started: anyone
-      // waiting on it must hear about it, or the wait tool hangs.
-      onPageDropped?.call(key);
       if (!completer.isCompleted) completer.completeError(error, stack);
     } finally {
       if (identical(_starting[key], completer.future)) {

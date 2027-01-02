@@ -178,6 +178,42 @@ void main() {
       ]);
       expect(pages.ownersOf(settings), {PluginPageOwner.settingsPanel});
     });
+
+    test('reload tears the page down once and keeps its references', () async {
+      final panelToken = Object();
+      final waitToken = Object();
+      await pages.acquire(
+        key,
+        PluginPageOwner.settingsPanel,
+        token: panelToken,
+      );
+      await pages.acquire(key, PluginPageOwner.wait, token: waitToken);
+
+      await pages.reload(key, reason: 'the page was refreshed');
+      expect(calls, [
+        'cancel:the page was refreshed',
+        'unmount:plugin:cpl-panel:surface:settings',
+        'stop:plugin:cpl-panel:surface:settings',
+      ]);
+      expect(pages.ownersOf(key), {
+        PluginPageOwner.settingsPanel,
+        PluginPageOwner.wait,
+      }, reason: 'a reload does not drop either reference');
+
+      // The cancelled wait releases its pin late, after the fresh page exists.
+      await pages.acquire(
+        key,
+        PluginPageOwner.settingsPanel,
+        token: panelToken,
+      );
+      await pages.release(key, PluginPageOwner.wait, token: waitToken);
+      expect(
+        calls,
+        hasLength(3),
+        reason: 'the panel reference keeps the fresh page alive',
+      );
+      expect(pages.ownersOf(key), {PluginPageOwner.settingsPanel});
+    });
   });
 
   group('no orphans', () {
@@ -288,6 +324,46 @@ void main() {
         expect(client.isLiveInstance(one), isFalse);
         expect(client.isLiveInstance(two), isTrue);
         expect(pages.isPinned(two), isTrue);
+      },
+    );
+
+    test(
+      'a cancelled wait releasing late does not stop the refreshed runtime',
+      () async {
+        final pages = PluginPages(stop: client.stopInstance);
+        final key = PluginRuntimeKey(
+          pluginId: 'cpl-panel',
+          instanceId: PluginRuntimeKey.surfaceInstanceId('settings'),
+        );
+        final waitToken = Object();
+        await client.prepareInstance(key);
+        await pages.acquire(key, PluginPageOwner.settingsPanel);
+        await pages.acquire(key, PluginPageOwner.wait, token: waitToken);
+        expect(view.documents, hasLength(1));
+
+        await pages.reload(key);
+        expect(
+          client.isLiveInstance(key),
+          isFalse,
+          reason: 'the reload stopped it',
+        );
+
+        await client.prepareInstance(key);
+        expect(client.isLiveInstance(key), isTrue);
+        expect(
+          view.documents,
+          hasLength(2),
+          reason: 'the refreshed page loaded',
+        );
+
+        await pages.release(key, PluginPageOwner.wait, token: waitToken);
+        expect(
+          client.isLiveInstance(key),
+          isTrue,
+          reason: 'the late wait release is not the last reference',
+        );
+        expect(view.documents, hasLength(2));
+        expect(pages.ownersOf(key), {PluginPageOwner.settingsPanel});
       },
     );
   });
